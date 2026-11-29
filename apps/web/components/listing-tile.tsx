@@ -26,27 +26,33 @@ interface ListingTileProps {
   listing: Listing;
   /** A large tile fills the height of the grid cell instead of a fixed ratio. */
   size?: 'default' | 'large';
+  /**
+   * A button that acts on the product (add it to Genfeed). It sits on the tile,
+   * over the picture, beside the link and never inside it.
+   */
+  action?: ReactNode;
 }
 
 /**
  * A product as a picture tile: the picture (or, when the listing has none, its
- * kind in plain type), a bottom gradient with the title, kind and price.
- * Hover zooms the picture gently.
+ * kind in plain type), a bottom gradient with the title, kind and price, and an
+ * optional action at the foot of the tile. Hover zooms the picture gently.
  */
 export default function ListingTile({
   listing,
   size = 'default',
+  action,
 }: ListingTileProps): ReactNode {
   const kind = tileKind(listing);
   return (
-    <Link
-      className={`group flex flex-col ${size === 'large' ? 'h-full' : ''}`}
-      href={listingHref(listing.slug)}
+    <div
+      className={`group relative overflow-hidden rounded-xl border border-white/10 bg-white/5 ${
+        size === 'large' ? 'h-full min-h-72' : 'aspect-[4/5]'
+      }`}
     >
-      <div
-        className={`relative overflow-hidden rounded-xl border border-white/10 bg-white/5 ${
-          size === 'large' ? 'h-full min-h-72' : 'aspect-[4/5]'
-        }`}
+      <Link
+        className="absolute inset-0 block focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        href={listingHref(listing.slug)}
       >
         {listing.thumbnail ? (
           // biome-ignore lint/performance/noImgElement: Store media is pre-optimized on the CDN and does not need next/image.
@@ -66,7 +72,11 @@ export default function ListingTile({
             </p>
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-12">
+        <div
+          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pt-12 ${
+            action ? 'pb-16' : 'pb-4'
+          }`}
+        >
           <h3
             className={`line-clamp-2 font-semibold text-white ${
               size === 'large' ? 'text-xl' : 'text-sm'
@@ -81,7 +91,8 @@ export default function ListingTile({
             </span>
           </p>
         </div>
-      </div>
-    </Link>
+      </Link>
+      {action && <div className="absolute inset-x-3 bottom-3">{action}</div>}
+    </div>
   );
 }

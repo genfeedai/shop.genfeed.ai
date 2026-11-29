@@ -77,6 +77,16 @@ describe('product catalog', () => {
     expect(html).toContain('alt="UGC selfie ad"');
     expect(html).toContain('Add to Genfeed');
     expect(html.match(/<img/g)).toHaveLength(1);
+    // The button is on the tile beside the link, never under the tile and never inside the link.
+    const tile = html.match(/<article[^>]*>([\s\S]*?)<\/article>/)?.[1] ?? '';
+    const link = tile.match(/<a [^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+    expect(link).not.toContain('<button');
+    expect(tile).toContain(
+      '<div class="absolute inset-x-3 bottom-3"><div><button',
+    );
+    expect(tile.indexOf('Add to Genfeed')).toBeGreaterThan(
+      tile.indexOf('</a>'),
+    );
     expect(html).toContain('Plain preset');
   });
 

@@ -156,7 +156,13 @@ export default function RunAction({
 
   if (phase === 'done' && addedTo) {
     return (
-      <div className={compact ? 'mt-3 text-sm' : 'space-y-3'}>
+      <div
+        className={
+          compact
+            ? 'rounded-lg bg-black/85 p-3 text-xs text-white'
+            : 'space-y-3'
+        }
+      >
         <p role="status">
           Added to <strong>{addedTo.label}</strong>.
         </p>
@@ -183,14 +189,14 @@ export default function RunAction({
 
   const busy = phase === 'busy';
   return (
-    <div className={compact ? 'mt-3' : 'space-y-3'}>
+    <div className={compact ? undefined : 'space-y-3'}>
       <button
         type="button"
         onClick={() => void open()}
         disabled={isOpen}
         className={
           compact
-            ? 'rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50'
+            ? 'w-full rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50'
             : 'rounded-lg bg-white px-6 py-3 font-medium text-black disabled:opacity-50'
         }
       >
