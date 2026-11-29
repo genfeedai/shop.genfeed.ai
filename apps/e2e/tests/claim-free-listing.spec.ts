@@ -7,9 +7,16 @@ test('a visitor browses, claims a free workflow and finds it in the library', as
   page,
 }) => {
   await page.goto('/');
+  // The home page shows the product on one shelf (Featured, with a single
+  // product), and the navigation lists its type.
+  await expect(
+    page.getByRole('region', { name: 'Featured' }).getByRole('link', {
+      name: new RegExp(TITLE),
+    }),
+  ).toBeVisible();
   await page
-    .getByRole('main')
-    .getByRole('link', { name: /Workflows/ })
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Workflows' })
     .click();
   await page.getByRole('link', { name: new RegExp(TITLE) }).click();
 

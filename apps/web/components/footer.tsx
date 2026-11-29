@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { GALLERY_LINK, PRODUCT_LINKS } from '@/lib/store-navigation';
+import BrandLogo from '@/components/brand-logo';
+import { GALLERY_LINK, type StoreLink } from '@/lib/store-navigation';
 
 interface FooterLink {
   href: string;
@@ -13,31 +14,33 @@ interface FooterSection {
   links: FooterLink[];
 }
 
-const FOOTER_SECTIONS: FooterSection[] = [
-  {
-    title: 'Store',
-    links: [
-      ...PRODUCT_LINKS,
-      GALLERY_LINK,
-      { href: '/library', label: 'Library' },
-    ],
-  },
-  {
-    title: 'Genfeed',
-    links: [
-      { href: '/about', label: 'About' },
-      { href: '/guidelines', label: 'Store standards' },
-      { href: '/contact', label: 'Contact' },
-    ],
-  },
-  {
-    title: 'Legal',
-    links: [
-      { href: '/terms', label: 'Terms' },
-      { href: '/privacy', label: 'Privacy' },
-    ],
-  },
-];
+function footerSections(productLinks: StoreLink[]): FooterSection[] {
+  return [
+    {
+      title: 'Shop',
+      links: [
+        ...productLinks,
+        GALLERY_LINK,
+        { href: '/library', label: 'Library' },
+      ],
+    },
+    {
+      title: 'Genfeed',
+      links: [
+        { href: '/about', label: 'About' },
+        { href: '/guidelines', label: 'Store standards' },
+        { href: '/contact', label: 'Contact' },
+      ],
+    },
+    {
+      title: 'Legal',
+      links: [
+        { href: '/terms', label: 'Terms' },
+        { href: '/privacy', label: 'Privacy' },
+      ],
+    },
+  ];
+}
 
 const EXTERNAL_LINKS: FooterLink[] = [
   { href: 'https://genfeed.ai', label: 'Genfeed.ai', isExternal: true },
@@ -74,7 +77,11 @@ function FooterAnchor({ link }: { link: FooterLink }): ReactNode {
   );
 }
 
-export default function Footer(): ReactNode {
+export default function Footer({
+  productLinks,
+}: {
+  productLinks: StoreLink[];
+}): ReactNode {
   const currentYear = new Date().getFullYear();
 
   return (
@@ -82,15 +89,20 @@ export default function Footer(): ReactNode {
       <div className="mx-auto max-w-7xl px-4 py-12">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-3">
-            <Link className="text-lg font-bold text-white" href="/">
-              Genfeed Store
+            <Link
+              aria-label="Genfeed Shop home"
+              className="w-fit text-white"
+              href="/"
+            >
+              <BrandLogo />
             </Link>
             <p className="max-w-xs text-sm text-white/60">
-              Workflows, prompts, presets and skills made by Genfeed.
+              Everything Genfeed uses to make content. Pick one, run it, post
+              today.
             </p>
           </div>
 
-          {FOOTER_SECTIONS.map((section) => (
+          {footerSections(productLinks).map((section) => (
             <nav
               key={section.title}
               aria-label={`${section.title} links`}

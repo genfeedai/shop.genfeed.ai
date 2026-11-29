@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { metadata as payoutsMetadata } from '../app/payouts/page';
 import robots from '../app/robots';
 import { metadata as sellMetadata } from '../app/sell/page';
 import sitemap from '../app/sitemap';
 import nextConfig from '../next.config';
+import { stubCatalogApi } from './fake-catalog';
 import {
   absoluteMarketplaceUrl,
   createIndexableMetadata,
@@ -42,8 +43,18 @@ describe('marketplace SEO contract', () => {
     ]);
   });
 
-  test('publishes a unique, intended-origin-only sitemap', () => {
-    const entries = sitemap();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('publishes a unique, intended-origin-only sitemap', async () => {
+    stubCatalogApi([
+      { id: '1', type: 'workflow', title: 'A' },
+      { id: '2', type: 'prompt', title: 'B' },
+      { id: '3', type: 'preset', title: 'C' },
+      { id: '4', type: 'skill', title: 'D' },
+    ]);
+    const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
 
     expect(entries).toHaveLength(INDEXABLE_ROUTES.length);
@@ -55,6 +66,17 @@ describe('marketplace SEO contract', () => {
     for (const url of urls) {
       expect(new URL(url).origin).toBe(MARKETPLACE_ORIGIN);
     }
+  });
+
+  test('leaves the list of an empty product type out of the sitemap', async () => {
+    stubCatalogApi([{ id: '3', type: 'preset', title: 'C' }]);
+
+    const paths = (await sitemap()).map((entry) => new URL(entry.url).pathname);
+
+    expect(paths).toContain('/presets');
+    expect(paths).not.toContain('/workflows');
+    expect(paths).not.toContain('/prompts');
+    expect(paths).not.toContain('/skills');
   });
 
   test('gives every sitemap route a description and self canonical', () => {

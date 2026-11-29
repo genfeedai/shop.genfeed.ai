@@ -14,7 +14,7 @@ interface IndexableRoute {
 const INDEXABLE_ROUTES = [
   {
     path: '/',
-    title: 'Genfeed Store',
+    title: 'Genfeed Shop',
     description:
       'Buy the workflows, prompts, presets and agent skills Genfeed uses to make content. Pick one, run it and post the result the same day.',
     changeFrequency: 'daily',
@@ -110,7 +110,7 @@ const INDEXABLE_ROUTES = [
   },
   {
     path: '/about',
-    title: 'About the Genfeed Store',
+    title: 'About the Genfeed Shop',
     description:
       'Learn what the Genfeed store sells, who makes the products, how buying and your library work, and how the store relates to Genfeed.ai.',
     changeFrequency: 'monthly',
@@ -181,7 +181,7 @@ function createMetadata({
     alternates: { canonical: path },
     openGraph: {
       type: 'website',
-      siteName: 'Genfeed Store',
+      siteName: 'Genfeed Shop',
       title,
       description,
       url: path,

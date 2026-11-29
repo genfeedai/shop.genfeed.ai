@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import BrandLogo from '@/components/brand-logo';
 import {
   GALLERY_LINK,
   GALLERY_LINKS,
-  PRODUCT_LINKS,
+  type StoreLink,
 } from '@/lib/store-navigation';
 
-const NAV_ITEMS = [...PRODUCT_LINKS, GALLERY_LINK];
 const LIBRARY_HREF = '/library';
 
 function isActive(pathname: string | null, href: string): boolean {
@@ -30,8 +30,14 @@ function linkClass(active: boolean): string {
   }`;
 }
 
-export default function Nav(): ReactNode {
+/** `productLinks` are the product types that have something to sell; the layout reads them from the catalog. */
+export default function Nav({
+  productLinks,
+}: {
+  productLinks: StoreLink[];
+}): ReactNode {
   const pathname = usePathname();
+  const navItems = [...productLinks, GALLERY_LINK];
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-md">
@@ -39,15 +45,12 @@ export default function Nav(): ReactNode {
         aria-label="Main"
         className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3"
       >
-        <Link
-          href="/"
-          className="whitespace-nowrap text-lg font-bold tracking-tight text-white"
-        >
-          Genfeed Store
+        <Link href="/" aria-label="Genfeed Shop home" className="text-white">
+          <BrandLogo />
         </Link>
 
         <div className="hide-scrollbar flex items-center gap-1 overflow-x-auto">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
