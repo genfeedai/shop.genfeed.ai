@@ -6,7 +6,7 @@ import {
   type Listing,
   listingFromResource,
 } from '@/lib/marketplace-api';
-import { ListingCardMedia, ListingPageMedia } from './listing-media';
+import { ListingPageMedia } from './listing-media';
 
 function listing(attributes: Record<string, unknown> = {}): Listing {
   return listingFromResource({
@@ -35,24 +35,9 @@ describe('listing media', () => {
     vi.unstubAllGlobals();
   });
 
-  test('a card with a thumbnail shows it at the listing ratio with its alt text', () => {
+  test('a listing without media renders no empty frame', () => {
     vi.stubGlobal('React', React);
 
-    const html = renderToStaticMarkup(
-      <ListingCardMedia listing={listing(CLIP)} />,
-    );
-
-    expect(html).toContain('src="https://cdn.genfeed.ai/presets/poster.jpg"');
-    expect(html).toContain('alt="A founder talks to camera."');
-    expect(html).toContain('aspect-ratio:9 / 16');
-  });
-
-  test('a card without media renders nothing, no empty frame', () => {
-    vi.stubGlobal('React', React);
-
-    expect(renderToStaticMarkup(<ListingCardMedia listing={listing()} />)).toBe(
-      '',
-    );
     expect(renderToStaticMarkup(<ListingPageMedia listing={listing()} />)).toBe(
       '',
     );
@@ -117,9 +102,6 @@ describe('listing media', () => {
       previewVideo: 'https://genfeed.ai.example.com/v.mp4',
     });
 
-    expect(renderToStaticMarkup(<ListingCardMedia listing={foreign} />)).toBe(
-      '',
-    );
     expect(renderToStaticMarkup(<ListingPageMedia listing={foreign} />)).toBe(
       '',
     );

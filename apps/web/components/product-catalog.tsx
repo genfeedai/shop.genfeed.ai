@@ -1,9 +1,8 @@
 import EmptyState from '@components/empty-state';
-import { ListingCardMedia, outputTypeLabel } from '@components/listing-media';
+import ListingTile from '@components/listing-tile';
 import RunAction from '@components/run-action';
 import Link from 'next/link';
 import {
-  formatPrice,
   type Listing,
   listingFromResource,
   listingHref,
@@ -62,29 +61,10 @@ export default async function ProductCatalog({
   const pathname = type ? `/${type}s` : '/browse';
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {listings.map((listing) => (
-          <article
-            key={listing.id}
-            className="rounded-lg border border-white/10 bg-white/5 p-6 hover:bg-white/10"
-          >
-            <Link href={listingHref(listing.slug)} className="block">
-              <ListingCardMedia listing={listing} />
-              {outputTypeLabel(listing) && (
-                <p className="mb-1 text-xs text-white/50">
-                  {outputTypeLabel(listing)}
-                </p>
-              )}
-              <h2 className="text-lg font-semibold text-white">
-                {listing.title}
-              </h2>
-              <p className="mt-2 text-sm text-white/60">
-                {listing.shortDescription}
-              </p>
-              <p className="mt-4 text-white">
-                {formatPrice(listing.price, listing.currency)}
-              </p>
-            </Link>
+          <article key={listing.id}>
+            <ListingTile listing={listing} />
             {canRun(listing) && <RunAction listing={listing} compact />}
           </article>
         ))}

@@ -62,6 +62,7 @@ describe('product catalog', () => {
         attributes: {
           ...listing('1', 'UGC selfie ad', 'genfeed/ugc-selfie-ad', 0)
             .attributes,
+          type: 'preset',
           thumbnail: 'https://cdn.genfeed.ai/presets/poster.jpg',
           previewData: { mediaType: 'video', aspectRatio: '9:16' },
         },
@@ -72,7 +73,9 @@ describe('product catalog', () => {
     const html = renderToStaticMarkup(await ProductCatalog({ type: 'preset' }));
 
     expect(html).toContain('src="https://cdn.genfeed.ai/presets/poster.jpg"');
-    expect(html).toContain('>Video<');
+    expect(html).toContain('Video preset');
+    expect(html).toContain('alt="UGC selfie ad"');
+    expect(html).toContain('Add to Genfeed');
     expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).toContain('Plain preset');
   });
