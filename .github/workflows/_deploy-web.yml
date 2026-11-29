@@ -71,10 +71,14 @@ jobs:
           curl -sS --fail-with-body -H "$auth" \
             "$api/v6/domains/$domain/config?teamId=$VERCEL_ORG_ID&projectIdOrName=$VERCEL_PROJECT_ID" |
             jq '{configuredBy, misconfigured, recommendedCNAME}'
-          status="$(curl -sS -X PATCH -H "$auth" -H 'Content-Type: application/json' \
-            -d "{\"name\":\"$domain\"}" -o "$out" -w '%{http_code}' \
-            "$api/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")"
-          [[ "$status" == 200 ]] || { jq '.error' "$out"; exit 1; }
+          curl -sS --fail-with-body -H "$auth" -o "$out" \
+            "$api/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID"
+          if [[ "$(jq -r .name "$out")" != "$domain" ]]; then
+            status="$(curl -sS -X PATCH -H "$auth" -H 'Content-Type: application/json' \
+              -d "{\"name\":\"$domain\"}" -o "$out" -w '%{http_code}' \
+              "$api/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID")"
+            [[ "$status" == 200 ]] || { jq '.error' "$out"; exit 1; }
+          fi
           jq '{name, repository: .link.repo}' "$out"
       - name: Deploy Marketplace
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
