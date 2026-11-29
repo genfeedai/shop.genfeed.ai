@@ -18,23 +18,6 @@ function frameStyle(listing: Listing): CSSProperties | undefined {
     : undefined;
 }
 
-/** The card picture. Renders nothing, not an empty frame, when the listing has none. */
-export function ListingCardMedia({ listing }: { listing: Listing }): ReactNode {
-  if (!listing.thumbnail) return null;
-  return (
-    <div className="mb-4 flex max-h-80 justify-center overflow-hidden rounded-md bg-black/40">
-      {/* biome-ignore lint/performance/noImgElement: Store media is pre-optimized on the CDN and does not need next/image. */}
-      <img
-        alt={listing.mediaAlt || listing.title}
-        className="max-h-80 w-auto max-w-full object-cover"
-        loading="lazy"
-        src={listing.thumbnail}
-        style={frameStyle(listing)}
-      />
-    </div>
-  );
-}
-
 function PreviewVideo({
   listing,
   src,
