@@ -1,4 +1,8 @@
-import { ListingPageMedia, outputTypeLabel } from '@components/listing-media';
+import {
+  hasPageMedia,
+  ListingPageMedia,
+  outputTypeLabel,
+} from '@components/listing-media';
 import PurchaseAction from '@components/purchase-action';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -89,27 +93,44 @@ export default async function ListingPage({
     );
   }
 
+  const hasMedia = hasPageMedia(listing);
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <ListingPageMedia listing={listing} />
-      <div className="mb-8">
-        <p className="mb-2 text-sm text-white/50">
-          By Genfeed
-          {outputTypeLabel(listing) ? ` · ${outputTypeLabel(listing)}` : ''}
-        </p>
-        <h1 className="text-3xl font-bold text-white mb-4">{listing.title}</h1>
-        <p className="text-xl font-semibold">
-          {formatPrice(listing.price, listing.currency)}
-        </p>
-        {listing.creditPrice !== null && (
-          <p className="mt-1 text-white/70">
-            or {formatCredits(listing.creditPrice)}, 25% below the card price
-          </p>
+    <main
+      className={`mx-auto px-4 py-6 ${hasMedia ? 'max-w-6xl' : 'max-w-4xl'}`}
+    >
+      {/* Clip on the left, everything else on the right, so the video plays
+          beside the button without scrolling. Phones stack them. */}
+      <div
+        className={
+          hasMedia ? 'grid gap-8 md:grid-cols-[auto_minmax(0,1fr)]' : undefined
+        }
+      >
+        {hasMedia && (
+          <div className="md:sticky md:top-20 md:self-start">
+            <ListingPageMedia listing={listing} />
+          </div>
         )}
-        <p className="mt-6 whitespace-pre-wrap text-white/70">
-          {listing.description}
-        </p>
-        <PurchaseAction listing={listing} />
+        <div className="min-w-0">
+          <p className="mb-2 text-sm text-white/50">
+            By Genfeed
+            {outputTypeLabel(listing) ? ` · ${outputTypeLabel(listing)}` : ''}
+          </p>
+          <h1 className="mb-4 text-3xl font-bold text-white">
+            {listing.title}
+          </h1>
+          <p className="text-xl font-semibold">
+            {formatPrice(listing.price, listing.currency)}
+          </p>
+          {listing.creditPrice !== null && (
+            <p className="mt-1 text-white/70">
+              or {formatCredits(listing.creditPrice)}, 25% below the card price
+            </p>
+          )}
+          <p className="mt-6 whitespace-pre-wrap text-white/70">
+            {listing.description}
+          </p>
+          <PurchaseAction listing={listing} />
+        </div>
       </div>
     </main>
   );

@@ -27,6 +27,12 @@ const AUTH_PORT = 3299;
 const WEB_ORIGIN = 'http://127.0.0.1:3204';
 const ISSUER = 'https://api.genfeed.test';
 
+/** The visitor belongs to two organizations; the first is the one Genfeed opens in. */
+const VISITOR_ORGANIZATIONS = [
+  { id: 'visitor-org', label: 'Visitor Studio', brand: 'Visitor Brand' },
+  { id: 'visitor-org-2', label: 'Visitor Shop', brand: 'Shop Brand' },
+];
+
 const E2E_LISTING = {
   title: 'E2E Free Workflow',
   downloadData: { workflow: { nodes: ['e2e-download-payload'] } },
@@ -84,10 +90,18 @@ async function main(): Promise<void> {
       .sign(key.privateKey);
 
   let isSeeded = false;
+  // The organization the next session token names, like Genfeed's last used one.
+  let activeOrganization = VISITOR_ORGANIZATIONS[0].id;
+  // The organization named by the token of the last workspace install.
+  let lastInstallOrganization: string | null = null;
   const authService: Server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', WEB_ORIGIN);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
-    res.setHeader('Access-Control-Allow-Headers', 'content-type');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'content-type, authorization',
+    );
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH');
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
       res.end();
@@ -99,9 +113,50 @@ async function main(): Promise<void> {
       res.setHeader('Content-Type', 'application/json');
       res.end(
         JSON.stringify({
-          token: await sign('visitor-opaque', 'visitor-org', false),
+          token: await sign('visitor-opaque', activeOrganization, false),
         }),
       );
+    } else if (req.url === '/v1/organizations?mine=true') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify(
+          VISITOR_ORGANIZATIONS.map((organization) => ({
+            id: organization.id,
+            label: organization.label,
+            slug: organization.id,
+            isActive: organization.id === activeOrganization,
+            isOwner: true,
+            logoUrl: null,
+            brand: {
+              id: `${organization.id}-brand`,
+              label: organization.brand,
+            },
+          })),
+        ),
+      );
+    } else if (req.method === 'PATCH' && req.url?.endsWith('/activate')) {
+      const id = req.url.split('/')[3];
+      const found = VISITOR_ORGANIZATIONS.some((org) => org.id === id);
+      res.statusCode = found ? 200 : 403;
+      if (found) activeOrganization = id;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ organization: { id } }));
+    } else if (
+      req.method === 'POST' &&
+      req.url?.startsWith('/v1/marketplace-installs/')
+    ) {
+      // Genfeed adds the listing to the workspace into the organization the
+      // bearer token names; the flow reads it back from /last-install.
+      const bearer = req.headers.authorization?.replace('Bearer ', '') ?? '';
+      const claims: { organizationId?: string } = JSON.parse(
+        Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString() || '{}',
+      );
+      lastInstallOrganization = claims.organizationId ?? null;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ data: {} }));
+    } else if (req.url === '/last-install') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ organizationId: lastInstallOrganization }));
     } else if (req.url === '/ready') {
       res.statusCode = isSeeded ? 200 : 503;
       res.end(isSeeded ? 'ready' : 'seeding');

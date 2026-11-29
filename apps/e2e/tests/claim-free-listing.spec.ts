@@ -3,8 +3,9 @@ import { expect, test } from '@playwright/test';
 
 const TITLE = 'E2E Free Workflow';
 
-test('a visitor browses, claims a free workflow and finds it in the library', async ({
+test('a visitor browses, adds a free workflow to a chosen organization and finds it in the library', async ({
   page,
+  request,
 }) => {
   await page.goto('/');
   // The home page shows the product on one shelf (Featured, with a single
@@ -23,7 +24,18 @@ test('a visitor browses, claims a free workflow and finds it in the library', as
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
   await expect(page.getByText('Free', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Add to library' }).click();
+  // The window always asks first, with the visitor's organizations to pick from.
+  await page.getByRole('button', { name: 'Add to Genfeed' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByRole('radio', { name: /Visitor Studio/ }),
+  ).toBeChecked();
+  await dialog.getByRole('radio', { name: /Visitor Shop/ }).check();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Added to Visitor Shop');
+  // The workspace step carried the chosen organization, not the one Genfeed opened in.
+  const install = await request.get('http://127.0.0.1:3299/last-install');
+  expect(await install.json()).toEqual({ organizationId: 'visitor-org-2' });
   await page.getByRole('link', { name: 'Open your library' }).click();
 
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();

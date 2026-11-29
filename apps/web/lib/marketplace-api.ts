@@ -272,10 +272,11 @@ async function signedRequest(
   url: string,
   body: unknown,
   fallback: string,
+  method: 'GET' | 'POST' | 'PATCH' = body === undefined ? 'GET' : 'POST',
 ): Promise<unknown> {
   const token = await sessionToken();
   const response = await fetch(url, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     cache: 'no-store',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -332,4 +333,81 @@ export function stripeRedirect(url: unknown): void {
     throw new Error('Stripe returned an invalid checkout link.');
   }
   window.location.assign(parsed.href);
+}
+
+/** An organization the signed-in person belongs to, as the run window shows it. */
+export interface OrganizationChoice {
+  id: string;
+  label: string;
+  /** Uploaded logo from an allowed host; null shows the initials tile. */
+  logoUrl: string | null;
+  /** The organization's brand, when it has one. */
+  brandLabel: string | null;
+  /** The organization Genfeed opens in (the one last used there). */
+  isActive: boolean;
+}
+
+export function organizationsFromPayload(
+  payload: unknown,
+): OrganizationChoice[] {
+  if (!Array.isArray(payload)) {
+    throw new Error('Genfeed returned an invalid organization list.');
+  }
+  return payload.flatMap((item): OrganizationChoice[] => {
+    if (
+      !record(item) ||
+      typeof item.id !== 'string' ||
+      typeof item.label !== 'string'
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: item.id,
+        label: item.label,
+        logoUrl: allowedMediaUrl(item.logoUrl),
+        brandLabel:
+          record(item.brand) && typeof item.brand.label === 'string'
+            ? item.brand.label
+            : null,
+        isActive: item.isActive === true,
+      },
+    ];
+  });
+}
+
+/** The organizations the signed-in person belongs to, from Genfeed. */
+export async function myOrganizations(): Promise<OrganizationChoice[]> {
+  return organizationsFromPayload(
+    await signedRequest(
+      `${genfeedAppUrl()}/v1/organizations?mine=true`,
+      undefined,
+      'Could not load your organizations.',
+    ),
+  );
+}
+
+/**
+ * Makes an organization the one Genfeed opens in. Every token fetched after
+ * this carries it, so the claim, the GEN payment and the install that follow
+ * all land in that organization.
+ */
+export async function activateOrganization(
+  organizationId: string,
+): Promise<void> {
+  await signedRequest(
+    `${genfeedAppUrl()}/v1/organizations/${encodeURIComponent(organizationId)}/activate`,
+    undefined,
+    'Could not switch organization. Nothing was added.',
+    'PATCH',
+  );
+}
+
+/** Adds a listing the person owns to the active organization's workspace. */
+export async function installToWorkspace(listingId: string): Promise<void> {
+  await signedRequest(
+    `${genfeedAppUrl()}/v1/marketplace-installs/${encodeURIComponent(listingId)}`,
+    {},
+    'Could not add this to your workspace. Try again.',
+  );
 }

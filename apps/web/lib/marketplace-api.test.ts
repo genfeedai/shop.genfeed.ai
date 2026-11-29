@@ -6,6 +6,8 @@ import {
   formatPrice,
   listingFromResource,
   listingHref,
+  myOrganizations,
+  organizationsFromPayload,
   parseCollection,
   parsePageCount,
   parseSingle,
@@ -214,5 +216,75 @@ describe('Paying with GEN', () => {
     expect(displayTitle('Ad variation')).toBe('Ad variation');
     expect(displayTitle('UGC selfie ad')).toBe('UGC selfie ad');
     expect(displayTitle('warmup')).toBe('warmup');
+  });
+});
+
+describe('organizations of the signed-in person', () => {
+  test('reads each organization with its brand, active flag and an allowed logo', () => {
+    expect(
+      organizationsFromPayload([
+        {
+          id: 'org-a',
+          label: 'Studio',
+          isActive: true,
+          logoUrl: 'https://cdn.genfeed.ai/logos/a.png',
+          brand: { id: 'brand-a', label: 'Shayla' },
+        },
+        {
+          id: 'org-b',
+          label: 'Shop',
+          isActive: false,
+          logoUrl: 'https://tracker.example.com/pixel.png',
+          brand: null,
+        },
+        { id: 7, label: 'Broken' },
+      ]),
+    ).toEqual([
+      {
+        id: 'org-a',
+        label: 'Studio',
+        logoUrl: 'https://cdn.genfeed.ai/logos/a.png',
+        brandLabel: 'Shayla',
+        isActive: true,
+      },
+      {
+        id: 'org-b',
+        label: 'Shop',
+        logoUrl: null,
+        brandLabel: null,
+        isActive: false,
+      },
+    ]);
+  });
+
+  test('refuses a payload that is not a list', () => {
+    expect(() => organizationsFromPayload({ data: [] })).toThrow(
+      'invalid organization list',
+    );
+  });
+
+  test('asks Genfeed for the memberships of the signed-in person', async () => {
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_APP_URL', 'https://app.example.com');
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ token: 'signed-fixture' }))
+      .mockResolvedValueOnce(
+        Response.json([{ id: 'org-a', label: 'Studio', isActive: true }]),
+      );
+    vi.stubGlobal('fetch', request);
+
+    expect(await myOrganizations()).toEqual([
+      {
+        id: 'org-a',
+        label: 'Studio',
+        logoUrl: null,
+        brandLabel: null,
+        isActive: true,
+      },
+    ]);
+    expect(request.mock.calls[1][0]).toBe(
+      'https://app.example.com/v1/organizations?mine=true',
+    );
+    expect(request.mock.calls[1][1]).toMatchObject({ method: 'GET' });
   });
 });

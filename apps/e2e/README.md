@@ -1,7 +1,7 @@
 # Browser flow
 
-One Playwright flow that gates pull requests: browse, open a listing, claim a
-free item and find it in the library, then download it.
+One Playwright flow that gates pull requests: browse, open a listing, add a
+free item to a chosen organization and find it in the library, then download it.
 
 It runs the real web app against the real API and a throwaway PostgreSQL
 database. A stand-in for the Genfeed sign-in service answers `/v1/auth/token`.

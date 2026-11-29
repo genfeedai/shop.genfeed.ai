@@ -1,5 +1,6 @@
 import EmptyState from '@components/empty-state';
 import { ListingCardMedia, outputTypeLabel } from '@components/listing-media';
+import RunAction from '@components/run-action';
 import Link from 'next/link';
 import {
   formatPrice,
@@ -10,6 +11,7 @@ import {
   parsePageCount,
   publicRequest,
 } from '@/lib/marketplace-api';
+import { canRun } from '@/lib/run-listing';
 
 interface ProductCatalogProps {
   /** Leave out to list every product type. */
@@ -62,27 +64,29 @@ export default async function ProductCatalog({
     <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {listings.map((listing) => (
-          <Link
+          <article
             key={listing.id}
-            href={listingHref(listing.slug)}
             className="rounded-lg border border-white/10 bg-white/5 p-6 hover:bg-white/10"
           >
-            <ListingCardMedia listing={listing} />
-            {outputTypeLabel(listing) && (
-              <p className="mb-1 text-xs text-white/50">
-                {outputTypeLabel(listing)}
+            <Link href={listingHref(listing.slug)} className="block">
+              <ListingCardMedia listing={listing} />
+              {outputTypeLabel(listing) && (
+                <p className="mb-1 text-xs text-white/50">
+                  {outputTypeLabel(listing)}
+                </p>
+              )}
+              <h2 className="text-lg font-semibold text-white">
+                {listing.title}
+              </h2>
+              <p className="mt-2 text-sm text-white/60">
+                {listing.shortDescription}
               </p>
-            )}
-            <h2 className="text-lg font-semibold text-white">
-              {listing.title}
-            </h2>
-            <p className="mt-2 text-sm text-white/60">
-              {listing.shortDescription}
-            </p>
-            <p className="mt-4 text-white">
-              {formatPrice(listing.price, listing.currency)}
-            </p>
-          </Link>
+              <p className="mt-4 text-white">
+                {formatPrice(listing.price, listing.currency)}
+              </p>
+            </Link>
+            {canRun(listing) && <RunAction listing={listing} compact />}
+          </article>
         ))}
       </div>
       {pages > 1 && (

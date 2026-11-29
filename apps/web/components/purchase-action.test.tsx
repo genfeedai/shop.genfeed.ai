@@ -32,16 +32,29 @@ describe('purchase action', () => {
     vi.unstubAllGlobals();
   });
 
-  test('offers both card and GEN payment on a listing with a GEN price', () => {
+  test('a listing with a GEN price offers the run button and the card', () => {
     vi.stubGlobal('React', React);
 
     const html = renderToStaticMarkup(<PurchaseAction listing={listing({})} />);
 
+    expect(html).toContain('Buy and add to Genfeed');
     expect(html).toContain('Buy with Stripe');
-    expect(html).toContain('Pay with GEN');
   });
 
-  test('offers only the card on a listing without a GEN price', () => {
+  test('a free listing offers only the run button', () => {
+    vi.stubGlobal('React', React);
+
+    const html = renderToStaticMarkup(
+      <PurchaseAction
+        listing={listing({ price: 0, creditPrice: null, pricingTier: 'free' })}
+      />,
+    );
+
+    expect(html).toContain('Add to Genfeed');
+    expect(html).not.toContain('Stripe');
+  });
+
+  test('a listing without a GEN price is bought by card only', () => {
     vi.stubGlobal('React', React);
 
     const html = renderToStaticMarkup(
@@ -49,10 +62,10 @@ describe('purchase action', () => {
     );
 
     expect(html).toContain('Buy with Stripe');
-    expect(html).not.toContain('Pay with GEN');
+    expect(html).not.toContain('add to Genfeed');
   });
 
-  test('offers no GEN payment on a premium listing', () => {
+  test('a premium listing offers neither the run button nor a payment', () => {
     vi.stubGlobal('React', React);
 
     const html = renderToStaticMarkup(
@@ -60,6 +73,7 @@ describe('purchase action', () => {
     );
 
     expect(html).toContain('Available with Genfeed Premium');
-    expect(html).not.toContain('Pay with GEN');
+    expect(html).not.toContain('Stripe');
+    expect(html).not.toContain('add to Genfeed');
   });
 });

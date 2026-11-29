@@ -1,0 +1,305 @@
+'use client';
+
+import Link from 'next/link';
+import { type ReactNode, useId, useRef, useState } from 'react';
+import {
+  displayTitle,
+  formatCredits,
+  genfeedAppUrl,
+  type Listing,
+  myOrganizations,
+  type OrganizationChoice,
+} from '@/lib/marketplace-api';
+import { addAndRun } from '@/lib/run-listing';
+
+type Phase = 'idle' | 'loading' | 'confirm' | 'busy' | 'done';
+
+/** The button's words. Once a preset opens ready to run, "add to" becomes "add and run". */
+function runLabel(listing: Listing): string {
+  return listing.price === 0 ? 'Add to Genfeed' : 'Buy and add to Genfeed';
+}
+
+function initials(label: string): string {
+  return label
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join('');
+}
+
+/** The organization's logo, or its initials, in the same square tile every time. */
+function OrganizationTile({
+  organization,
+}: {
+  organization: OrganizationChoice;
+}): ReactNode {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/15 bg-white/10 text-xs font-medium text-white/80"
+    >
+      {organization.logoUrl ? (
+        // biome-ignore lint/performance/noImgElement: Logos are pre-optimized on the CDN and do not need next/image.
+        <img
+          alt=""
+          className="size-full object-cover"
+          src={organization.logoUrl}
+        />
+      ) : (
+        initials(organization.label)
+      )}
+    </span>
+  );
+}
+
+function OrganizationDetails({
+  organization,
+}: {
+  organization: OrganizationChoice;
+}): ReactNode {
+  return (
+    <span className="min-w-0">
+      <span className="block truncate">{organization.label}</span>
+      <span className="block truncate text-xs text-white/50">
+        {organization.brandLabel ? `Brand: ${organization.brandLabel}` : ''}
+        {organization.brandLabel && organization.isActive ? ' · ' : ''}
+        {organization.isActive ? 'Open in Genfeed now' : ''}
+      </span>
+    </span>
+  );
+}
+
+interface RunActionProps {
+  listing: Listing;
+  /** The small version for a catalog card. */
+  compact?: boolean;
+}
+
+/**
+ * One button that adds a listing to the buyer's Genfeed account. It always
+ * asks first, in a window that shows the organization (logo and brand) and
+ * where the credits come from; a buyer with several organizations picks one
+ * there. Confirming adds the listing and, when the pick is not the
+ * organization Genfeed opens in, makes it that one.
+ */
+export default function RunAction({
+  listing,
+  compact = false,
+}: RunActionProps): ReactNode {
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [organizations, setOrganizations] = useState<OrganizationChoice[]>([]);
+  const [pickedId, setPickedId] = useState('');
+  const [error, setError] = useState('');
+  const [addedTo, setAddedTo] = useState<OrganizationChoice | null>(null);
+  // One key per listing attempt, and a flag for a purchase that went through
+  // while the workspace step failed, so a retry never pays twice.
+  const attemptKey = useRef<string | null>(null);
+  const isPurchased = useRef(false);
+  const titleId = useId();
+  const isPaid = listing.price > 0;
+  const title = displayTitle(listing.title);
+  const picked = organizations.find((org) => org.id === pickedId);
+  const active = organizations.find((org) => org.isActive) ?? null;
+  const isOpen = phase === 'loading' || phase === 'confirm' || phase === 'busy';
+
+  async function open() {
+    setError('');
+    setPhase('loading');
+    try {
+      const list = await myOrganizations();
+      if (!list.length) {
+        throw new Error('Genfeed found no organization on your account.');
+      }
+      setOrganizations(list);
+      setPickedId((list.find((org) => org.isActive) ?? list[0]).id);
+      setPhase('confirm');
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Could not reach Genfeed. Try again.',
+      );
+      setPhase('confirm');
+    }
+  }
+
+  async function confirm() {
+    if (!picked) return;
+    setError('');
+    setPhase('busy');
+    attemptKey.current ??= crypto.randomUUID();
+    try {
+      await addAndRun({
+        listing,
+        organizationId: picked.id,
+        activeOrganizationId: active?.id ?? null,
+        idempotencyKey: attemptKey.current,
+        isPurchased: isPurchased.current,
+        onPurchased: () => {
+          isPurchased.current = true;
+        },
+      });
+      attemptKey.current = null;
+      isPurchased.current = false;
+      setAddedTo(picked);
+      setPhase('done');
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Could not add this. Nothing was lost; try again.',
+      );
+      setPhase('confirm');
+    }
+  }
+
+  if (phase === 'done' && addedTo) {
+    return (
+      <div className={compact ? 'mt-3 text-sm' : 'space-y-3'}>
+        <p role="status">
+          Added to <strong>{addedTo.label}</strong>.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <a
+            href={genfeedAppUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+              compact
+                ? 'underline'
+                : 'rounded-lg bg-white px-6 py-3 font-medium text-black'
+            }
+          >
+            Open in Genfeed
+          </a>
+          <Link href="/library" className="underline">
+            Open your library
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const busy = phase === 'busy';
+  return (
+    <div className={compact ? 'mt-3' : 'space-y-3'}>
+      <button
+        type="button"
+        onClick={() => void open()}
+        disabled={isOpen}
+        className={
+          compact
+            ? 'rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50'
+            : 'rounded-lg bg-white px-6 py-3 font-medium text-black disabled:opacity-50'
+        }
+      >
+        {runLabel(listing)}
+      </button>
+      {isOpen && (
+        <dialog
+          ref={(element) => {
+            if (element && !element.open) element.showModal();
+          }}
+          aria-labelledby={titleId}
+          onCancel={(event) => {
+            // Escape must not hide a payment that is still going through.
+            if (busy) event.preventDefault();
+          }}
+          onClose={() => {
+            if (!busy) setPhase('idle');
+          }}
+          className="m-auto w-full max-w-md rounded-xl border border-white/20 bg-neutral-950 p-6 text-white backdrop:bg-black/70"
+        >
+          <div className="space-y-4">
+            <h2 id={titleId} className="text-lg font-semibold">
+              {isPaid ? 'Buy' : 'Add'} {title}
+            </h2>
+            {phase === 'loading' && <p role="status">Loading your account…</p>}
+            {organizations.length > 1 && (
+              <fieldset className="space-y-2" disabled={busy}>
+                <legend className="mb-2 text-sm text-white/60">
+                  Which organization?
+                </legend>
+                {organizations.map((organization) => (
+                  <label
+                    key={organization.id}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 ${
+                      organization.id === pickedId
+                        ? 'border-white bg-white/10'
+                        : 'border-white/15 hover:bg-white/5'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="organization"
+                      checked={organization.id === pickedId}
+                      onChange={() => setPickedId(organization.id)}
+                    />
+                    <OrganizationTile organization={organization} />
+                    <OrganizationDetails organization={organization} />
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {organizations.length === 1 && picked && (
+              <div className="flex items-center gap-3 rounded-lg border border-white/15 px-4 py-3">
+                <OrganizationTile organization={picked} />
+                <OrganizationDetails organization={picked} />
+              </div>
+            )}
+            {picked && (
+              <p className="text-sm text-white/70">
+                {isPaid
+                  ? `Takes ${formatCredits(listing.creditPrice ?? 0)} from the Genfeed credits of ${picked.label}. Running it there uses more of its credits.`
+                  : `Adding it is free. Running it in Genfeed uses the credits of ${picked.label}.`}
+                {active && picked.id !== active.id
+                  ? ` ${picked.label} also becomes the organization Genfeed opens in.`
+                  : ''}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="text-red-300">
+                {error}{' '}
+                {!picked && (
+                  <a
+                    href={`${genfeedAppUrl()}/login`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  >
+                    Sign in
+                  </a>
+                )}
+              </p>
+            )}
+            <div className="flex gap-3">
+              {picked && (
+                <button
+                  type="button"
+                  onClick={() => void confirm()}
+                  disabled={busy}
+                  className="rounded-lg bg-white px-5 py-2 font-medium text-black disabled:opacity-50"
+                >
+                  {busy
+                    ? 'Please wait…'
+                    : isPaid
+                      ? `Pay ${formatCredits(listing.creditPrice ?? 0)}`
+                      : 'Add'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPhase('idle')}
+                disabled={busy}
+                className="rounded-lg border border-white/30 px-5 py-2 text-white disabled:opacity-50"
+              >
+                {picked ? 'Cancel' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </dialog>
+      )}
+    </div>
+  );
+}
