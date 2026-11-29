@@ -159,7 +159,7 @@ export default function RunAction({
       <div
         className={
           compact
-            ? 'rounded-lg bg-black/85 p-3 text-xs text-white'
+            ? 'rounded-lg bg-black/85 p-3 text-xs text-white shadow-lg'
             : 'space-y-3'
         }
       >
@@ -192,15 +192,34 @@ export default function RunAction({
     <div className={compact ? undefined : 'space-y-3'}>
       <button
         type="button"
+        aria-label={compact ? runLabel(listing) : undefined}
         onClick={() => void open()}
         disabled={isOpen}
         className={
           compact
-            ? 'w-full rounded-lg bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-50'
+            ? 'flex h-9 items-center overflow-hidden rounded-lg bg-white px-[10px] text-sm font-medium text-black shadow-lg transition-opacity duration-200 [&:focus-visible>span]:ml-2 [&:focus-visible>span]:max-w-52 [&:hover>span]:ml-2 [&:hover>span]:max-w-52 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
             : 'rounded-lg bg-white px-6 py-3 font-medium text-black disabled:opacity-50'
         }
       >
-        {runLabel(listing)}
+        {compact ? (
+          <>
+            <svg
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              viewBox="0 0 24 24"
+            >
+              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+            </svg>
+            <span className="ml-0 max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200">
+              {runLabel(listing)}
+            </span>
+          </>
+        ) : (
+          runLabel(listing)
+        )}
       </button>
       {isOpen && (
         <dialog
