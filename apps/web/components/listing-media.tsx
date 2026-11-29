@@ -56,22 +56,27 @@ function PreviewVideo({
   );
 }
 
+function pageImages(listing: Listing): string[] {
+  if (listing.previewImages.length > 0) return listing.previewImages;
+  return listing.previewVideo || !listing.thumbnail ? [] : [listing.thumbnail];
+}
+
+/** Whether the listing page has a clip or pictures to show beside the details. */
+export function hasPageMedia(listing: Listing): boolean {
+  return Boolean(listing.previewVideo) || pageImages(listing).length > 0;
+}
+
 /**
  * The listing page media: the clip (muted, with controls, never autoplaying),
  * then the pictures; the card picture stands in when there is nothing else.
  * Renders nothing when the listing has no media.
  */
 export function ListingPageMedia({ listing }: { listing: Listing }): ReactNode {
-  const images =
-    listing.previewImages.length > 0
-      ? listing.previewImages
-      : listing.previewVideo || !listing.thumbnail
-        ? []
-        : [listing.thumbnail];
+  const images = pageImages(listing);
   if (!listing.previewVideo && images.length === 0) return null;
   const alt = listing.mediaAlt || listing.title;
   return (
-    <div className="mb-8 flex flex-wrap items-start gap-4">
+    <div className="flex flex-wrap items-start gap-4">
       {listing.previewVideo && (
         <PreviewVideo listing={listing} src={listing.previewVideo} />
       )}
