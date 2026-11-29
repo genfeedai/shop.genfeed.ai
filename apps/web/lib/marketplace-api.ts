@@ -5,6 +5,8 @@ export interface Resource {
 
 export interface Listing {
   id: string;
+  /** Product type: `workflow`, `prompt`, `preset` or `skill`. */
+  type: string;
   title: string;
   slug: string;
   shortDescription: string;
@@ -63,15 +65,27 @@ export function parseCollection(payload: unknown): Resource[] {
   return payload.data.map(parseResource);
 }
 
+/** The pagination block the API puts under `topLevelLinks`; null when the payload has none. */
+function pagination(payload: unknown): Record<string, unknown> | null {
+  if (!record(payload) || !record(payload.topLevelLinks)) return null;
+  const block = payload.topLevelLinks.pagination;
+  return record(block) ? block : null;
+}
+
 /** Number of pages the API reports for a collection; 1 when it reports none. */
 export function parsePageCount(payload: unknown): number {
-  if (!record(payload) || !record(payload.links)) return 1;
-  const pagination = payload.links.pagination;
-  if (!record(pagination)) return 1;
-  const pages = pagination.pages;
+  const pages = pagination(payload)?.pages;
   return typeof pages === 'number' && Number.isInteger(pages) && pages > 0
     ? pages
     : 1;
+}
+
+/** Number of listings the API reports for a query, across all pages; 0 when it reports none. */
+export function parseTotal(payload: unknown): number {
+  const total = pagination(payload)?.total;
+  return typeof total === 'number' && Number.isInteger(total) && total > 0
+    ? total
+    : 0;
 }
 
 export function parseSingle(payload: unknown): Resource {
@@ -132,6 +146,7 @@ export function listingFromResource(resource: Resource): Listing {
       : null,
     mediaAlt: text(previewData.mediaAlt),
     id: resource.id,
+    type: text(a.type),
     title: a.title,
     slug: a.slug,
     price: a.price,
@@ -152,6 +167,18 @@ export function listingFromResource(resource: Resource): Listing {
         ? 'skills-pro'
         : null,
   };
+}
+
+/**
+ * The title to show on a tile. Some listings were published with their slug as
+ * the title (`youtube-warmup`); those read as words: `Youtube Warmup`.
+ */
+export function displayTitle(title: string): string {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)+$/.test(title)) return title;
+  return title
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 }
 
 export function listingHref(slug: string): string {
@@ -185,10 +212,19 @@ export function genfeedAppUrl(): string {
   ).replace(/\/+$/, '');
 }
 
-export async function publicRequest(path: string): Promise<unknown> {
+/**
+ * Reads a public route. Pass `revalidateSeconds` for data every page asks for
+ * (the navigation), so a burst of visits reads it once; leave it out to read live.
+ */
+export async function publicRequest(
+  path: string,
+  { revalidateSeconds }: { revalidateSeconds?: number } = {},
+): Promise<unknown> {
   const response = await fetch(`${marketplaceBaseUrl()}${path}`, {
     headers: { Accept: 'application/json' },
-    cache: 'no-store',
+    ...(revalidateSeconds === undefined
+      ? { cache: 'no-store' as const }
+      : { next: { revalidate: revalidateSeconds } }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok)

@@ -22,11 +22,12 @@ function stubCatalog(
   data: unknown[],
   pagination?: { page: number; pages: number },
 ) {
-  const request = vi
-    .fn()
-    .mockResolvedValue(
-      Response.json({ data, links: pagination ? { pagination } : undefined }),
-    );
+  const request = vi.fn().mockResolvedValue(
+    Response.json({
+      data,
+      topLevelLinks: pagination ? { pagination } : undefined,
+    }),
+  );
   vi.stubGlobal('fetch', request);
   vi.stubGlobal('React', React);
   return request;

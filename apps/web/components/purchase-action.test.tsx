@@ -7,6 +7,7 @@ import PurchaseAction from './purchase-action';
 function listing(overrides: Partial<Listing>): Listing {
   return {
     id: 'listing-1',
+    type: 'workflow',
     title: 'Hook Pack',
     slug: 'genfeed/hook-pack',
     shortDescription: '',

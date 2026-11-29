@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   authenticatedRequest,
+  displayTitle,
   formatCredits,
   formatPrice,
   listingFromResource,
   listingHref,
   parseCollection,
+  parsePageCount,
   parseSingle,
+  parseTotal,
   payWithCredits,
   publicRequest,
   stripeRedirect,
@@ -188,5 +191,28 @@ describe('Paying with GEN', () => {
       payWithCredits('listing-1', 'attempt-1'),
     ).rejects.toMatchObject({ status: 401 });
     expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  test('reads the page count and total from the pagination block the API sends under topLevelLinks', () => {
+    // The shape api.shop.genfeed.ai returns.
+    const payload = {
+      data: [],
+      topLevelLinks: {
+        pagination: { limit: 48, page: 1, pages: 3, total: 109 },
+        self: '/marketplace/listings?limit=48',
+      },
+    };
+
+    expect(parsePageCount(payload)).toBe(3);
+    expect(parseTotal(payload)).toBe(109);
+    expect(parsePageCount({ data: [] })).toBe(1);
+    expect(parseTotal({ data: [] })).toBe(0);
+  });
+
+  test('shows a title that is a slug as words and leaves other titles alone', () => {
+    expect(displayTitle('youtube-warmup')).toBe('Youtube Warmup');
+    expect(displayTitle('Ad variation')).toBe('Ad variation');
+    expect(displayTitle('UGC selfie ad')).toBe('UGC selfie ad');
+    expect(displayTitle('warmup')).toBe('warmup');
   });
 });
