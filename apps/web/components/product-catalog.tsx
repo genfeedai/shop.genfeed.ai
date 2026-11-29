@@ -64,8 +64,14 @@ export default async function ProductCatalog({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {listings.map((listing) => (
           <article key={listing.id}>
-            <ListingTile listing={listing} />
-            {canRun(listing) && <RunAction listing={listing} compact />}
+            <ListingTile
+              action={
+                canRun(listing) ? (
+                  <RunAction listing={listing} compact />
+                ) : undefined
+              }
+              listing={listing}
+            />
           </article>
         ))}
       </div>
