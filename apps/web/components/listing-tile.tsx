@@ -27,8 +27,9 @@ interface ListingTileProps {
   /** A large tile fills the height of the grid cell instead of a fixed ratio. */
   size?: 'default' | 'large';
   /**
-   * A button that acts on the product (add it to Genfeed). It sits on the tile,
-   * over the picture, beside the link and never inside it.
+   * A button that acts on the product (add it to Genfeed). It sits in the top
+   * right corner of the tile, over the picture, beside the link and never
+   * inside it. It shows its own hover state; the tile only places it.
    */
   action?: ReactNode;
 }
@@ -36,7 +37,7 @@ interface ListingTileProps {
 /**
  * A product as a picture tile: the picture (or, when the listing has none, its
  * kind in plain type), a bottom gradient with the title, kind and price, and an
- * optional action at the foot of the tile. Hover zooms the picture gently.
+ * optional action in the top right corner. Hover zooms the picture gently.
  */
 export default function ListingTile({
   listing,
@@ -72,11 +73,7 @@ export default function ListingTile({
             </p>
           </div>
         )}
-        <div
-          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pt-12 ${
-            action ? 'pb-16' : 'pb-4'
-          }`}
-        >
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-12">
           <h3
             className={`line-clamp-2 font-semibold text-white ${
               size === 'large' ? 'text-xl' : 'text-sm'
@@ -92,7 +89,11 @@ export default function ListingTile({
           </p>
         </div>
       </Link>
-      {action && <div className="absolute inset-x-3 bottom-3">{action}</div>}
+      {action && (
+        <div className="absolute right-3 top-3 max-w-[calc(100%-1.5rem)]">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
