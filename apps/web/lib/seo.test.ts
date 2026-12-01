@@ -25,15 +25,8 @@ describe('marketplace SEO contract', () => {
     expect(INDEXABLE_ROUTES.map((route) => route.path)).toEqual([
       '/',
       '/browse',
-      '/workflows',
       '/prompts',
-      '/presets',
       '/skills',
-      '/gallery',
-      '/videos',
-      '/images',
-      '/music',
-      '/posts',
       '/leaderboard',
       '/about',
       '/guidelines',
@@ -49,9 +42,7 @@ describe('marketplace SEO contract', () => {
 
   test('publishes a unique, intended-origin-only sitemap', async () => {
     stubCatalogApi([
-      { id: '1', type: 'workflow', title: 'A' },
       { id: '2', type: 'prompt', title: 'B' },
-      { id: '3', type: 'preset', title: 'C' },
       { id: '4', type: 'skill', title: 'D' },
     ]);
     const entries = await sitemap();
@@ -69,13 +60,12 @@ describe('marketplace SEO contract', () => {
   });
 
   test('leaves the list of an empty product type out of the sitemap', async () => {
-    stubCatalogApi([{ id: '3', type: 'preset', title: 'C' }]);
+    stubCatalogApi([{ id: '3', type: 'prompt', title: 'C' }]);
 
     const paths = (await sitemap()).map((entry) => new URL(entry.url).pathname);
 
-    expect(paths).toContain('/presets');
-    expect(paths).not.toContain('/workflows');
-    expect(paths).not.toContain('/prompts');
+    expect(paths).toContain('/prompts');
+    expect(paths).toContain('/leaderboard');
     expect(paths).not.toContain('/skills');
   });
 

@@ -59,14 +59,14 @@ Missing Stripe credentials disable payment operations in development;
 production still requires a Stripe key at startup. Configure real test keys
 only when testing those integrations.
 
-For local gallery data, set `NEXT_PUBLIC_GENFEED_API_URL` in
+For local leaderboard data, set `NEXT_PUBLIC_GENFEED_API_URL` in
 `apps/web/.env.local` to your running Genfeed API, normally
 `https://api.genfeed.localhost`.
 
 The retired npm prompt/workflow catalog importers and their seed commands have
 been removed. Create a seller profile and listing from `/dashboard`, submit
 the draft for review, then approve it as a platform superadmin (see below).
-Published products appear in `/workflows`, `/prompts`, and `/skills`.
+Published products appear in `/prompts` and `/skills`.
 Free claims and paid purchases appear in `/library`; download data is never
 returned by public catalog or listing endpoints.
 

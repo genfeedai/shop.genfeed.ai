@@ -10,12 +10,12 @@ describe('store categories', () => {
   test('keeps only the product types that have a published product, in navigation order', async () => {
     stubCatalogApi([
       { id: '1', type: 'skill', title: 'Hook Writer' },
-      { id: '2', type: 'preset', title: 'Talking Head' },
+      { id: '2', type: 'prompt', title: 'Talking Head' },
     ]);
 
     const labels = (await getStoreCategories()).map((link) => link.label);
 
-    expect(labels).toEqual(['Presets', 'Skills']);
+    expect(labels).toEqual(['Prompts', 'Skills']);
   });
 
   test('keeps every product type when the catalog cannot be read', async () => {
@@ -26,6 +26,6 @@ describe('store categories', () => {
 
     const labels = (await getStoreCategories()).map((link) => link.label);
 
-    expect(labels).toEqual(['Workflows', 'Prompts', 'Presets', 'Skills']);
+    expect(labels).toEqual(['Prompts', 'Skills']);
   });
 });

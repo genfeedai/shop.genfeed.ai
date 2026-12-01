@@ -18,7 +18,7 @@ export default async function PromptsPage({
     <main className="mx-auto max-w-7xl px-4 py-8">
       <PageHeader
         title="Prompts"
-        description="Prompt collections with structure, variables and guidance"
+        description="The prompts Genfeed uses to make content, with what each one made"
       />
       <ProductCatalog type="prompt" page={parsePageParam(page)} />
     </main>

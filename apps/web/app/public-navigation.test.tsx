@@ -8,13 +8,12 @@ import { INDEXABLE_ROUTES } from '../lib/seo';
 import { PRODUCT_LINKS } from '../lib/store-navigation';
 import AboutPage from './about/page';
 import ContactPage from './contact/page';
-import GalleryPage from './gallery/page';
 import GuidelinesPage from './guidelines/page';
 import HomePage from './page';
 import PrivacyPage from './privacy/page';
 import TermsPage from './terms/page';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/videos' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/leaderboard' }));
 
 function internalLinks(html: string): string[] {
   return [...html.matchAll(/href="(\/[^"]*)"/g)].map((match) => match[1]);
@@ -25,27 +24,19 @@ describe('store public navigation', () => {
     vi.unstubAllGlobals();
   });
 
-  test('the top navigation lists the product types, the gallery and the library', () => {
+  test('the top navigation is Prompts, Skills and Leaderboard, in that order', () => {
     vi.stubGlobal('React', React);
 
     expect(
       internalLinks(renderToStaticMarkup(Nav({ productLinks: PRODUCT_LINKS }))),
-    ).toEqual([
-      '/',
-      '/workflows',
-      '/prompts',
-      '/presets',
-      '/skills',
-      '/gallery',
-      '/library',
-    ]);
+    ).toEqual(['/', '/prompts', '/skills', '/leaderboard']);
   });
 
-  test('a gallery page keeps the Gallery link highlighted', () => {
+  test('the leaderboard link is highlighted on the leaderboard', () => {
     vi.stubGlobal('React', React);
 
     expect(renderToStaticMarkup(Nav({ productLinks: PRODUCT_LINKS }))).toMatch(
-      /href="\/gallery"[^>]*bg-white\/15|bg-white\/15[^>]*href="\/gallery"/,
+      /href="\/leaderboard"[^>]*bg-white\/15|bg-white\/15[^>]*href="\/leaderboard"/,
     );
   });
 
@@ -58,29 +49,15 @@ describe('store public navigation', () => {
       ),
     ).toEqual([
       '/',
-      '/workflows',
       '/prompts',
-      '/presets',
       '/skills',
-      '/gallery',
+      '/leaderboard',
       '/library',
       '/about',
       '/guidelines',
       '/contact',
       '/terms',
       '/privacy',
-    ]);
-  });
-
-  test('the gallery page links the five public content pages', () => {
-    vi.stubGlobal('React', React);
-
-    expect(internalLinks(renderToStaticMarkup(GalleryPage()))).toEqual([
-      '/videos',
-      '/images',
-      '/music',
-      '/posts',
-      '/leaderboard',
     ]);
   });
 
@@ -91,11 +68,9 @@ describe('store public navigation', () => {
     expect(sitemapPaths).toEqual(
       expect.arrayContaining([
         '/',
-        '/workflows',
         '/prompts',
-        '/presets',
         '/skills',
-        '/gallery',
+        '/leaderboard',
         '/about',
         '/guidelines',
         '/contact',
@@ -109,7 +84,7 @@ describe('store public navigation', () => {
   test('the top navigation and footer drop a product type that has nothing in it', () => {
     vi.stubGlobal('React', React);
     const productLinks = PRODUCT_LINKS.filter((link) =>
-      ['/presets', '/skills'].includes(link.href),
+      ['/skills'].includes(link.href),
     );
 
     const nav = internalLinks(renderToStaticMarkup(Nav({ productLinks })));
@@ -117,8 +92,7 @@ describe('store public navigation', () => {
       renderToStaticMarkup(Footer({ productLinks })),
     );
 
-    expect(nav).toEqual(['/', '/presets', '/skills', '/gallery', '/library']);
-    expect(footer).not.toContain('/workflows');
+    expect(nav).toEqual(['/', '/skills', '/leaderboard']);
     expect(footer).not.toContain('/prompts');
   });
 
@@ -135,7 +109,7 @@ describe('store public navigation', () => {
 
   test('nothing on the public pages invites a visitor to sell', async () => {
     vi.stubGlobal('React', React);
-    stubCatalogApi([{ id: '1', type: 'preset', title: 'Talking Head' }]);
+    stubCatalogApi([{ id: '1', type: 'prompt', title: 'Talking Head' }]);
 
     const html = [
       Nav({ productLinks: PRODUCT_LINKS }),
@@ -144,7 +118,6 @@ describe('store public navigation', () => {
       AboutPage(),
       GuidelinesPage(),
       ContactPage(),
-      GalleryPage(),
       TermsPage(),
       PrivacyPage(),
     ]

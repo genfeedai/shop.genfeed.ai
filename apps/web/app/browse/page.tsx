@@ -18,7 +18,7 @@ export default async function BrowsePage({
     <main className="mx-auto max-w-7xl px-4 py-8">
       <PageHeader
         title="All products"
-        description="Every workflow, prompt, preset and skill in the store"
+        description="Every prompt and skill in the store"
       />
       <ProductCatalog page={parsePageParam(page)} />
     </main>

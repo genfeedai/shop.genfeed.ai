@@ -15,10 +15,9 @@ export default function AboutPage(): ReactNode {
     >
       <ContentSection heading="What this is">
         <p>
-          The Genfeed store sells the workflows, prompts, presets and skills
-          that Genfeed builds and uses to make content. Each one is a working
-          system, not a loose file: you run it and it produces the post, the
-          clip or the carousel.
+          The Genfeed store lists the prompts and skills that Genfeed builds and
+          uses to make content. Each one is a working system, not a loose file:
+          you run it and it produces the post, the clip or the carousel.
         </p>
       </ContentSection>
 

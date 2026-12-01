@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import BrandLogo from '@/components/brand-logo';
-import { GALLERY_LINK, type StoreLink } from '@/lib/store-navigation';
+import { LEADERBOARD_LINK, type StoreLink } from '@/lib/store-navigation';
 
 interface FooterLink {
   href: string;
@@ -20,7 +20,7 @@ function footerSections(productLinks: StoreLink[]): FooterSection[] {
       title: 'Shop',
       links: [
         ...productLinks,
-        GALLERY_LINK,
+        LEADERBOARD_LINK,
         { href: '/library', label: 'Library' },
       ],
     },

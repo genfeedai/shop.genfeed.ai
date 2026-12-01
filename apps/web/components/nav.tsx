@@ -4,22 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import BrandLogo from '@/components/brand-logo';
-import {
-  GALLERY_LINK,
-  GALLERY_LINKS,
-  type StoreLink,
-} from '@/lib/store-navigation';
-
-const LIBRARY_HREF = '/library';
+import { LEADERBOARD_LINK, type StoreLink } from '@/lib/store-navigation';
 
 function isActive(pathname: string | null, href: string): boolean {
-  if (!pathname) return false;
-  if (pathname.startsWith(href)) return true;
-  // The gallery pages keep their own addresses and belong to the Gallery link.
-  return (
-    href === GALLERY_LINK.href &&
-    GALLERY_LINKS.some((link) => pathname.startsWith(link.href))
-  );
+  return pathname?.startsWith(href) ?? false;
 }
 
 function linkClass(active: boolean): string {
@@ -30,14 +18,14 @@ function linkClass(active: boolean): string {
   }`;
 }
 
-/** `productLinks` are the product types that have something to sell; the layout reads them from the catalog. */
+/** `productLinks` are the product types that have something to sell, the layout reads them from the catalog; the Leaderboard always follows them. */
 export default function Nav({
   productLinks,
 }: {
   productLinks: StoreLink[];
 }): ReactNode {
   const pathname = usePathname();
-  const navItems = [...productLinks, GALLERY_LINK];
+  const navItems = [...productLinks, LEADERBOARD_LINK];
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-md">
@@ -59,12 +47,6 @@ export default function Nav({
               {item.label}
             </Link>
           ))}
-          <Link
-            href={LIBRARY_HREF}
-            className={linkClass(isActive(pathname, LIBRARY_HREF))}
-          >
-            Library
-          </Link>
         </div>
       </nav>
     </header>
