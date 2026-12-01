@@ -34,8 +34,8 @@ const VISITOR_ORGANIZATIONS = [
 ];
 
 const E2E_LISTING = {
-  title: 'E2E Free Workflow',
-  downloadData: { workflow: { nodes: ['e2e-download-payload'] } },
+  title: 'E2E Free Prompt',
+  downloadData: { template: 'e2e-download-payload' },
 };
 
 async function main(): Promise<void> {
@@ -231,8 +231,8 @@ async function main(): Promise<void> {
   await post('/seller/profile', { displayName: 'Genfeed' });
   const created = await post('/seller/listings', {
     title: E2E_LISTING.title,
-    type: 'workflow',
-    shortDescription: 'A free workflow for the browser flow',
+    type: 'prompt',
+    shortDescription: 'A free prompt for the browser flow',
     description: 'Seeded by the browser-flow stack.',
     price: 0,
     downloadData: E2E_LISTING.downloadData,

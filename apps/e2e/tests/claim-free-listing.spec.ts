@@ -1,23 +1,22 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-const TITLE = 'E2E Free Workflow';
+const TITLE = 'E2E Free Prompt';
 
-test('a visitor browses, adds a free workflow to a chosen organization and finds it in the library', async ({
+test('a visitor browses, adds a free prompt to a chosen organization and finds it in the library', async ({
   page,
   request,
 }) => {
   await page.goto('/');
   // The home page shows the product on one shelf (Featured, with a single
-  // product). The top bar lists Prompts, Skills and Leaderboard, so a product
-  // of any other type is reached from the shelf.
+  // product), and the top bar lists its type next to the Leaderboard.
   const featured = page.getByRole('region', { name: 'Featured' });
   await expect(
     featured.getByRole('link', { name: new RegExp(TITLE) }),
   ).toBeVisible();
   const topBar = page.getByRole('navigation', { name: 'Main' });
   await expect(topBar.getByRole('link', { name: 'Leaderboard' })).toBeVisible();
-  await expect(topBar.getByRole('link', { name: 'Workflows' })).toHaveCount(0);
+  await expect(topBar.getByRole('link', { name: 'Prompts' })).toBeVisible();
   await featured.getByRole('link', { name: new RegExp(TITLE) }).click();
 
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
@@ -45,5 +44,5 @@ test('a visitor browses, adds a free workflow to a chosen organization and finds
     page.getByRole('button', { name: 'Download JSON' }).click(),
   ]);
   const payload = JSON.parse(await readFile(await download.path(), 'utf8'));
-  expect(payload).toEqual({ workflow: { nodes: ['e2e-download-payload'] } });
+  expect(payload).toEqual({ template: 'e2e-download-payload' });
 });
