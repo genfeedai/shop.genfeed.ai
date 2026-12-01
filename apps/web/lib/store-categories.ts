@@ -3,7 +3,7 @@ import { PRODUCT_LINKS, type StoreLink } from '@/lib/store-navigation';
 
 const CATEGORY_REVALIDATE_SECONDS = 60;
 
-/** The product type a store link lists, from its address (`/presets` is `preset`). */
+/** The product type a store link lists, from its address (`/prompts` is `prompt`). */
 export function productTypeOf(link: StoreLink): string {
   return link.href.slice(1, -1);
 }

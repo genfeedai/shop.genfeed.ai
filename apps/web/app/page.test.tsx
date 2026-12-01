@@ -4,13 +4,13 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type FakeProduct, stubCatalogApi } from '@/lib/fake-catalog';
 import HomePage from './page';
 
-const PRESETS: FakeProduct[] = Array.from({ length: 20 }, (_, index) => ({
-  id: `preset-${index}`,
-  type: 'preset',
-  title: `Preset ${index}`,
+const PROMPTS: FakeProduct[] = Array.from({ length: 20 }, (_, index) => ({
+  id: `prompt-${index}`,
+  type: 'prompt',
+  title: `Prompt ${index}`,
   views: index,
   publishedAt: `2026-11-27T10:${String(index).padStart(2, '0')}:00.000Z`,
-  thumbnail: `https://cdn.genfeed.ai/presets/${index}.jpg`,
+  thumbnail: `https://cdn.genfeed.ai/prompts/${index}.jpg`,
 }));
 const SKILLS: FakeProduct[] = Array.from({ length: 30 }, (_, index) => ({
   id: `skill-${index}`,
@@ -35,7 +35,7 @@ describe('shop home page', () => {
   });
 
   test('shows featured, recently added and one shelf for each type that has products', async () => {
-    stubCatalogApi([...PRESETS, ...SKILLS]);
+    stubCatalogApi([...PROMPTS, ...SKILLS]);
 
     const html = await renderHome();
 
@@ -45,24 +45,24 @@ describe('shop home page', () => {
     expect(headings).toEqual([
       'Featured',
       'Recently added',
-      'Presets',
+      'Prompts',
       'Skills',
     ]);
     expect(html).not.toContain('Nothing here yet');
   });
 
   test('leaves out a product type that has nothing in it', async () => {
-    stubCatalogApi([...PRESETS, ...SKILLS]);
+    stubCatalogApi([...PROMPTS, ...SKILLS]);
 
     const html = await renderHome();
 
-    expect(html).not.toMatch(/Workflows|Prompts/);
+    expect(html).not.toMatch(/Workflows|Presets/);
     expect(internalLinks(html)).not.toContain('/workflows');
-    expect(internalLinks(html)).not.toContain('/prompts');
+    expect(internalLinks(html)).not.toContain('/presets');
   });
 
   test('shows a product on one shelf only', async () => {
-    stubCatalogApi([...PRESETS, ...SKILLS]);
+    stubCatalogApi([...PROMPTS, ...SKILLS]);
 
     const html = await renderHome();
 
@@ -74,7 +74,7 @@ describe('shop home page', () => {
   });
 
   test('features products with a picture first, large, and skips them on the shelves below', async () => {
-    stubCatalogApi([...PRESETS, ...SKILLS]);
+    stubCatalogApi([...PROMPTS, ...SKILLS]);
 
     const html = await renderHome();
 
@@ -82,15 +82,15 @@ describe('shop home page', () => {
       html.indexOf('aria-label="Featured"'),
       html.indexOf('aria-label="Recently added"'),
     );
-    // Skills have more views, but the five featured are presets: they have pictures.
+    // Skills have more views, but the five featured are prompts: they have pictures.
     expect(featured.match(/<img/g)).toHaveLength(5);
     expect(featured).toContain('lg:row-span-2');
     // The most viewed picture leads.
-    expect(featured.indexOf('Preset 19')).toBeLessThan(
-      featured.indexOf('Preset 18'),
+    expect(featured.indexOf('Prompt 19')).toBeLessThan(
+      featured.indexOf('Prompt 18'),
     );
-    const presets = html.slice(html.indexOf('aria-label="Presets"'));
-    expect(presets).not.toContain('Preset 19');
+    const prompts = html.slice(html.indexOf('aria-label="Prompts"'));
+    expect(prompts).not.toContain('Prompt 19');
   });
 
   test('features five even tiles when no product has a picture', async () => {
@@ -107,21 +107,21 @@ describe('shop home page', () => {
   });
 
   test('shows the product picture on its tile, and its kind and description when it has none', async () => {
-    stubCatalogApi([PRESETS[0], SKILLS[0]]);
+    stubCatalogApi([PROMPTS[0], SKILLS[0]]);
 
     const html = await renderHome();
 
-    expect(html).toContain('src="https://cdn.genfeed.ai/presets/0.jpg"');
+    expect(html).toContain('src="https://cdn.genfeed.ai/prompts/0.jpg"');
     expect(html).toContain('>Skill<');
     expect(html).toContain('Skill 0 in one line.');
   });
 
   test('a shelf links to its whole list only when it holds more than it shows', async () => {
-    stubCatalogApi([...PRESETS, ...SKILLS]);
+    stubCatalogApi([...PROMPTS, ...SKILLS]);
 
     const html = await renderHome();
 
-    expect(html).toContain('href="/presets"');
+    expect(html).toContain('href="/prompts"');
     expect(html).toContain('See all 20');
     expect(html).toContain('href="/skills"');
     expect(html).toContain('See all 30');

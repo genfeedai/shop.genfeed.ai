@@ -16,7 +16,7 @@ const INDEXABLE_ROUTES = [
     path: '/',
     title: 'Genfeed Shop',
     description:
-      'Buy the workflows, prompts, presets and agent skills Genfeed uses to make content. Pick one, run it and post the result the same day.',
+      'Get the prompts and agent skills Genfeed uses to make content, with what each one made. Pick one, run it and post the result the same day.',
     changeFrequency: 'daily',
     priority: 1,
   },
@@ -24,31 +24,15 @@ const INDEXABLE_ROUTES = [
     path: '/browse',
     title: 'All Store Products',
     description:
-      'Browse every product in the Genfeed store in one list: content workflows, prompt collections, presets and agent skills, all made by Genfeed.',
+      'Browse every product in the Genfeed store in one list: the prompts and agent skills Genfeed uses to make content, all made by Genfeed.',
     changeFrequency: 'daily',
     priority: 0.9,
   },
   {
-    path: '/workflows',
-    title: 'Content Workflows',
-    description:
-      'Content workflows from the Genfeed store. Each one runs from a brief to a finished post, clip or carousel without manual repair along the way.',
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  },
-  {
     path: '/prompts',
-    title: 'AI Prompt Collections',
+    title: 'AI Prompts for Content',
     description:
-      'Prompt collections from the Genfeed store, built with structure, variables and guidance so each prompt produces work you can post.',
-    changeFrequency: 'weekly',
-    priority: 0.8,
-  },
-  {
-    path: '/presets',
-    title: 'Content Presets',
-    description:
-      'Presets from the Genfeed store: saved looks and settings that give your images, videos and posts the same consistent result every time.',
+      'Prompts from the Genfeed store: the ones Genfeed uses to make content, with the output they made, ready to copy or add to your library.',
     changeFrequency: 'weekly',
     priority: 0.8,
   },
@@ -61,50 +45,10 @@ const INDEXABLE_ROUTES = [
     priority: 0.8,
   },
   {
-    path: '/gallery',
-    title: 'Public Content Gallery',
-    description:
-      'See what people make with Genfeed: a gallery of public videos, images, music and posts, plus a leaderboard of the most viewed posts.',
-    changeFrequency: 'daily',
-    priority: 0.7,
-  },
-  {
-    path: '/videos',
-    title: 'Public AI Videos',
-    description:
-      'Watch public AI-generated videos shared by Genfeed.ai creators, with playback controls and titles in a gallery of community video content.',
-    changeFrequency: 'daily',
-    priority: 0.6,
-  },
-  {
-    path: '/images',
-    title: 'Public AI Images',
-    description:
-      'Browse a gallery of public AI-generated images shared by Genfeed.ai creators, with image previews and titles from the community.',
-    changeFrequency: 'daily',
-    priority: 0.6,
-  },
-  {
-    path: '/music',
-    title: 'Public AI Music',
-    description:
-      'Listen to public AI-composed music shared by Genfeed.ai creators, with audio playback controls and track titles from the community.',
-    changeFrequency: 'daily',
-    priority: 0.6,
-  },
-  {
-    path: '/posts',
-    title: 'Public Creator Posts',
-    description:
-      'Read public content shared by Genfeed.ai creators. Explore community posts and open individual entries to see their published content.',
-    changeFrequency: 'daily',
-    priority: 0.6,
-  },
-  {
     path: '/leaderboard',
     title: 'Public Content Leaderboard',
     description:
-      'See public Genfeed community posts ranked by their view counts, with post titles and publishing platforms in the content leaderboard.',
+      'See the most viewed public posts made with Genfeed, ranked by views, with the images and videos each post was published with.',
     changeFrequency: 'daily',
     priority: 0.6,
   },

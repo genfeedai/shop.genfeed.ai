@@ -3,6 +3,7 @@ import {
   ListingPageMedia,
   outputTypeLabel,
 } from '@components/listing-media';
+import PromptExamples from '@components/prompt-examples';
 import PurchaseAction from '@components/purchase-action';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -132,6 +133,7 @@ export default async function ListingPage({
           <PurchaseAction listing={listing} />
         </div>
       </div>
+      {listing.type === 'prompt' && <PromptExamples listing={listing} />}
     </main>
   );
 }

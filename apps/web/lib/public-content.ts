@@ -1,9 +1,21 @@
+import { allowedMediaUrl } from '@/lib/marketplace-api';
+
 const DEFAULT_API_ORIGIN = 'https://api.genfeed.ai';
 const API_VERSION = 'v1';
 const DEFAULT_PAGE_SIZE = 20;
 const PUBLIC_CONTENT_REVALIDATE_SECONDS = 300;
 
-type PublicContentResource = 'images' | 'musics' | 'posts' | 'videos';
+type PublicContentResource = 'posts';
+
+/** An image or a video a public post was published with. */
+interface PublicMedia {
+  height?: number;
+  id: string;
+  kind: 'image' | 'video';
+  /** A signed CDN link that expires within the hour: read it fresh, never keep it. */
+  url: string;
+  width?: number;
+}
 
 interface PublicContentAttributes {
   cdnUrl?: string;
@@ -24,12 +36,16 @@ interface PublicContentAttributes {
 
 interface PublicContentItem extends PublicContentAttributes {
   id: string;
+  /** The post's images and videos in order; absent when the API sent no media for it. */
+  media?: PublicMedia[];
   resourceType: string;
 }
 
 interface PublicContentQuery {
   limit?: number;
   page?: number;
+  /** How long the answer may be reused. Media links expire, so a page that shows media asks for a short time. */
+  revalidateSeconds?: number;
   sort?: string;
 }
 
@@ -49,12 +65,16 @@ type PublicContentResult = PublicContentSuccess | PublicContentUnavailable;
 interface JsonApiResource {
   attributes?: unknown;
   id?: unknown;
+  relationships?: unknown;
   type?: unknown;
 }
 
 interface JsonApiCollection {
   data?: unknown;
+  included?: unknown;
 }
+
+const MEDIA_KINDS = { IMAGE: 'image', VIDEO: 'video' } as const;
 
 function getApiBaseUrl(): string {
   const configured =
@@ -73,11 +93,59 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function mediaFromIncluded(included: unknown): Map<string, PublicMedia> {
+  const byId = new Map<string, PublicMedia>();
+  if (!Array.isArray(included)) return byId;
+
+  for (const candidate of included) {
+    if (!isRecord(candidate) || typeof candidate.id !== 'string') continue;
+    const attributes = isRecord(candidate.attributes)
+      ? candidate.attributes
+      : {};
+    const kind =
+      typeof attributes.category === 'string'
+        ? MEDIA_KINDS[attributes.category as keyof typeof MEDIA_KINDS]
+        : undefined;
+    const url = allowedMediaUrl(attributes.cdnUrl);
+    if (!kind || !url) continue;
+
+    const { height, width } = attributes;
+    byId.set(candidate.id, {
+      id: candidate.id,
+      kind,
+      url,
+      ...(typeof height === 'number' ? { height } : {}),
+      ...(typeof width === 'number' ? { width } : {}),
+    });
+  }
+
+  return byId;
+}
+
+/** The media a resource links to, in the order it lists them; undefined when it lists none. */
+function mediaOf(
+  relationships: unknown,
+  byId: ReadonlyMap<string, PublicMedia>,
+): PublicMedia[] | undefined {
+  if (!isRecord(relationships) || !isRecord(relationships.ingredients)) {
+    return undefined;
+  }
+  const { data } = relationships.ingredients;
+  if (!Array.isArray(data)) return undefined;
+
+  return data.flatMap((link) => {
+    const media = isRecord(link) ? byId.get(String(link.id)) : undefined;
+    return media ? [media] : [];
+  });
+}
+
 function parseCollection(payload: unknown): PublicContentItem[] | null {
   if (!isRecord(payload)) return null;
 
-  const { data } = payload as JsonApiCollection;
+  const { data, included } = payload as JsonApiCollection;
   if (!Array.isArray(data)) return null;
+
+  const mediaById = mediaFromIncluded(included);
 
   const items: PublicContentItem[] = [];
 
@@ -90,9 +158,11 @@ function parseCollection(payload: unknown): PublicContentItem[] | null {
     }
 
     const attributes = isRecord(resource.attributes) ? resource.attributes : {};
+    const media = mediaOf(resource.relationships, mediaById);
     items.push({
       ...attributes,
       id: resource.id,
+      ...(media ? { media } : {}),
       resourceType: resource.type,
     });
   }
@@ -118,7 +188,10 @@ async function fetchPublicContent(
   try {
     const response = await fetch(buildPublicContentUrl(resource, query), {
       headers: { Accept: 'application/json' },
-      next: { revalidate: PUBLIC_CONTENT_REVALIDATE_SECONDS },
+      next: {
+        revalidate:
+          query.revalidateSeconds ?? PUBLIC_CONTENT_REVALIDATE_SECONDS,
+      },
     });
 
     if (!response.ok) {
@@ -148,19 +221,6 @@ async function fetchPublicContent(
   }
 }
 
-function getPublicMediaUrl(
-  resource: Exclude<PublicContentResource, 'posts'>,
-  id: string,
-): string {
-  const filenameByResource = {
-    images: 'image.jpg',
-    musics: 'audio.mp3',
-    videos: 'video.mp4',
-  } as const;
-
-  return `${getApiBaseUrl()}/public/${resource}/${encodeURIComponent(id)}/${filenameByResource[resource]}`;
-}
-
 /**
  * A post's view count, or null when the API carries none (the post has no
  * analytics yet, or its brand keeps them private). Null is not zero: a post
@@ -173,10 +233,5 @@ function getViewCount(post: { totalViews?: unknown }): number | null {
     : null;
 }
 
-export {
-  fetchPublicContent,
-  getApiBaseUrl,
-  getPublicMediaUrl,
-  getViewCount,
-  parseCollection,
-};
+export type { PublicContentItem };
+export { fetchPublicContent, getApiBaseUrl, getViewCount, parseCollection };

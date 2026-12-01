@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   ...rootMetadata,
   metadataBase: new URL(MARKETPLACE_ORIGIN),
   title: {
-    default: 'Genfeed Shop: Presets, Skills and More to Make Content',
+    default: 'Genfeed Shop: Prompts and Skills to Make Content',
     template: '%s | Genfeed.ai Shop',
   },
 };

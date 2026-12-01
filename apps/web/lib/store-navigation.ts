@@ -4,22 +4,12 @@ interface StoreLink {
   description: string;
 }
 
-/** The four product types the store sells, in navigation order. */
+/** The product types the top bar lists, in navigation order. */
 const PRODUCT_LINKS: StoreLink[] = [
-  {
-    href: '/workflows',
-    label: 'Workflows',
-    description: 'Content workflows you run from a brief to a finished post.',
-  },
   {
     href: '/prompts',
     label: 'Prompts',
-    description: 'Prompt collections with structure, variables and guidance.',
-  },
-  {
-    href: '/presets',
-    label: 'Presets',
-    description: 'Saved looks and settings for a consistent result every time.',
+    description: 'Prompts to copy, run or add to your Genfeed library.',
   },
   {
     href: '/skills',
@@ -28,39 +18,11 @@ const PRODUCT_LINKS: StoreLink[] = [
   },
 ];
 
-/** Public content made with Genfeed. These pages sit behind the Gallery link. */
-const GALLERY_LINKS: StoreLink[] = [
-  {
-    href: '/videos',
-    label: 'Videos',
-    description: 'Public videos made with Genfeed.',
-  },
-  {
-    href: '/images',
-    label: 'Images',
-    description: 'Public images made with Genfeed.',
-  },
-  {
-    href: '/music',
-    label: 'Music',
-    description: 'Public music made with Genfeed.',
-  },
-  {
-    href: '/posts',
-    label: 'Posts',
-    description: 'Public posts published with Genfeed.',
-  },
-  {
-    href: '/leaderboard',
-    label: 'Leaderboard',
-    description: 'The most viewed public posts.',
-  },
-];
-
-const GALLERY_LINK: StoreLink = {
-  href: '/gallery',
-  label: 'Gallery',
-  description: 'Public videos, images, music and posts made with Genfeed.',
+/** The most viewed public posts, after the product types in the top bar. */
+const LEADERBOARD_LINK: StoreLink = {
+  href: '/leaderboard',
+  label: 'Leaderboard',
+  description: 'The most viewed public posts made with Genfeed.',
 };
 
-export { GALLERY_LINK, GALLERY_LINKS, PRODUCT_LINKS, type StoreLink };
+export { LEADERBOARD_LINK, PRODUCT_LINKS, type StoreLink };

@@ -9,17 +9,16 @@ test('a visitor browses, adds a free workflow to a chosen organization and finds
 }) => {
   await page.goto('/');
   // The home page shows the product on one shelf (Featured, with a single
-  // product), and the navigation lists its type.
+  // product). The top bar lists Prompts, Skills and Leaderboard, so a product
+  // of any other type is reached from the shelf.
+  const featured = page.getByRole('region', { name: 'Featured' });
   await expect(
-    page.getByRole('region', { name: 'Featured' }).getByRole('link', {
-      name: new RegExp(TITLE),
-    }),
+    featured.getByRole('link', { name: new RegExp(TITLE) }),
   ).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Workflows' })
-    .click();
-  await page.getByRole('link', { name: new RegExp(TITLE) }).click();
+  const topBar = page.getByRole('navigation', { name: 'Main' });
+  await expect(topBar.getByRole('link', { name: 'Leaderboard' })).toBeVisible();
+  await expect(topBar.getByRole('link', { name: 'Workflows' })).toHaveCount(0);
+  await featured.getByRole('link', { name: new RegExp(TITLE) }).click();
 
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
   await expect(page.getByText('Free', { exact: true })).toBeVisible();
