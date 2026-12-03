@@ -27,6 +27,7 @@ describe('marketplace SEO contract', () => {
       '/browse',
       '/prompts',
       '/skills',
+      '/workflows',
       '/leaderboard',
       '/about',
       '/guidelines',
@@ -44,6 +45,7 @@ describe('marketplace SEO contract', () => {
     stubCatalogApi([
       { id: '2', type: 'prompt', title: 'B' },
       { id: '4', type: 'skill', title: 'D' },
+      { id: '5', type: 'workflow', title: 'E' },
     ]);
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);

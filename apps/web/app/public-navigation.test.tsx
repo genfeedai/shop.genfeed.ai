@@ -24,12 +24,12 @@ describe('store public navigation', () => {
     vi.unstubAllGlobals();
   });
 
-  test('the top navigation is Prompts, Skills and Leaderboard, in that order', () => {
+  test('the top navigation is Prompts, Skills, Workflows and Leaderboard, in that order', () => {
     vi.stubGlobal('React', React);
 
     expect(
       internalLinks(renderToStaticMarkup(Nav({ productLinks: PRODUCT_LINKS }))),
-    ).toEqual(['/', '/prompts', '/skills', '/leaderboard']);
+    ).toEqual(['/', '/prompts', '/skills', '/workflows', '/leaderboard']);
   });
 
   test('the leaderboard link is highlighted on the leaderboard', () => {
@@ -51,6 +51,7 @@ describe('store public navigation', () => {
       '/',
       '/prompts',
       '/skills',
+      '/workflows',
       '/leaderboard',
       '/library',
       '/about',
@@ -70,6 +71,7 @@ describe('store public navigation', () => {
         '/',
         '/prompts',
         '/skills',
+        '/workflows',
         '/leaderboard',
         '/about',
         '/guidelines',

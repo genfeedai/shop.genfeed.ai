@@ -45,6 +45,14 @@ const INDEXABLE_ROUTES = [
     priority: 0.8,
   },
   {
+    path: '/workflows',
+    title: 'AI Content Workflows',
+    description:
+      'Workflows from the Genfeed store. Add one to Genfeed and an agent runs it to make a finished post, thumbnail or video from your brief.',
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  },
+  {
     path: '/leaderboard',
     title: 'Public Content Leaderboard',
     description:
