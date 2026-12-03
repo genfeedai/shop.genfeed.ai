@@ -16,6 +16,12 @@ const PRODUCT_LINKS: StoreLink[] = [
     label: 'Skills',
     description: 'Agent skills that teach your AI how to make the content.',
   },
+  {
+    href: '/workflows',
+    label: 'Workflows',
+    description:
+      'Ready-made workflows an agent runs to make a finished post, image or video.',
+  },
 ];
 
 /** The most viewed public posts, after the product types in the top bar. */

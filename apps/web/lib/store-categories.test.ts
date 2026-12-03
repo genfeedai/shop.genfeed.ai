@@ -26,6 +26,17 @@ describe('store categories', () => {
 
     const labels = (await getStoreCategories()).map((link) => link.label);
 
-    expect(labels).toEqual(['Prompts', 'Skills']);
+    expect(labels).toEqual(['Prompts', 'Skills', 'Workflows']);
+  });
+
+  test('lists Workflows once a workflow is published', async () => {
+    stubCatalogApi([
+      { id: '1', type: 'skill', title: 'Hook Writer' },
+      { id: '3', type: 'workflow', title: 'YouTube Thumbnail' },
+    ]);
+
+    const labels = (await getStoreCategories()).map((link) => link.label);
+
+    expect(labels).toEqual(['Skills', 'Workflows']);
   });
 });
