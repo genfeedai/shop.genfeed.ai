@@ -185,6 +185,16 @@ resource "aws_lb_listener_rule" "api" {
 resource "aws_ecs_cluster" "marketplace" {
   name = local.prefix
 }
+resource "aws_ecs_cluster_capacity_providers" "marketplace" {
+  cluster_name       = aws_ecs_cluster.marketplace.name
+  capacity_providers = ["FARGATE", "FARGATE_SPOT"]
+
+  default_capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
+}
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/ecs/${local.prefix}/api"
   retention_in_days = 7
@@ -220,12 +230,16 @@ resource "aws_ecs_task_definition" "api" {
   }])
 }
 resource "aws_ecs_service" "api" {
-  count                              = var.enable_service ? 1 : 0
-  name                               = "api"
-  cluster                            = aws_ecs_cluster.marketplace.id
-  task_definition                    = aws_ecs_task_definition.api.arn
-  desired_count                      = 1
-  launch_type                        = "FARGATE"
+  count           = var.enable_service ? 1 : 0
+  name            = "api"
+  cluster         = aws_ecs_cluster.marketplace.id
+  task_definition = aws_ecs_task_definition.api.arn
+  desired_count   = 1
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
   deployment_circuit_breaker {
@@ -243,7 +257,7 @@ resource "aws_ecs_service" "api" {
     container_port   = 3200
   }
   health_check_grace_period_seconds = 60
-  depends_on                        = [aws_lb_listener_rule.api]
+  depends_on                        = [aws_lb_listener_rule.api, aws_ecs_cluster_capacity_providers.marketplace]
 }
 resource "aws_route53_record" "api" {
   count   = var.enable_service && var.enable_dns_cutover ? 1 : 0

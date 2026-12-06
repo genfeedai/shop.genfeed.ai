@@ -109,11 +109,33 @@ jobs:
             "$(jq -r '.task_subnets | join(",")' <<< "$TF_VAR_network")" \
             "$(tofu output -raw task_security_group)" 600
       - name: Snapshot shared RDS before migrating only the Marketplace database
+        env:
+          PRE_MIGRATE_SNAPSHOTS_KEEP: '3'
         run: |
           set -euo pipefail
           snapshot="marketplace-pre-migrate-${SOURCE_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           aws rds create-db-snapshot --db-instance-identifier "$RDS_INSTANCE_ID" --db-snapshot-identifier "$snapshot" >/dev/null
           aws rds wait db-snapshot-available --db-snapshot-identifier "$snapshot"
+          old_snapshots=$(aws rds describe-db-snapshots \
+            --db-instance-identifier "$RDS_INSTANCE_ID" \
+            --snapshot-type manual \
+            --output json \
+            | jq -r --argjson keep "$PRE_MIGRATE_SNAPSHOTS_KEEP" '
+                [ .DBSnapshots[]
+                  | select(
+                      (.DBSnapshotIdentifier | startswith("marketplace-pre-migrate-"))
+                      and .Status == "available"
+                    )
+                ]
+                | sort_by(.SnapshotCreateTime)
+                | reverse
+                | .[$keep:]
+                | .[].DBSnapshotIdentifier
+              ')
+          for old in $old_snapshots; do
+            echo "Pruning old marketplace pre-migration snapshot: $old"
+            aws rds delete-db-snapshot --db-snapshot-identifier "$old" >/dev/null
+          done
       - name: Run Marketplace migrations
         working-directory: infra/production
         run: |
