@@ -76,4 +76,23 @@ describe('purchase action', () => {
     expect(html).not.toContain('Stripe');
     expect(html).not.toContain('add to Genfeed');
   });
+
+  test('a Skills Pro listing routes to the Skills Pro bundle checkout', () => {
+    vi.stubGlobal('React', React);
+
+    const html = renderToStaticMarkup(
+      <PurchaseAction
+        listing={listing({
+          type: 'skill',
+          price: 1900,
+          creditPrice: null,
+          externalCheckout: 'skills-pro',
+        })}
+      />,
+    );
+
+    expect(html).toContain('Buy Skills Pro bundle');
+    expect(html).not.toContain('Buy with Stripe');
+    expect(html).not.toContain('add to Genfeed');
+  });
 });

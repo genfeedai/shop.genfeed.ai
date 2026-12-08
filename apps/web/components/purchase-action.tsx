@@ -10,6 +10,7 @@ import {
   stripeRedirect,
 } from '@/lib/marketplace-api';
 import { canRun } from '@/lib/run-listing';
+import { startSkillsProCheckout } from '@/lib/skills-pro';
 
 interface PurchaseActionProps {
   listing: Listing;
@@ -24,7 +25,8 @@ export default function PurchaseAction({ listing }: PurchaseActionProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isPremium = listing.pricingTier === 'premium';
-  const hasCardCheckout = listing.price > 0 && !isPremium;
+  const isSkillsPro = listing.externalCheckout === 'skills-pro';
+  const hasCardCheckout = listing.price > 0 && !isPremium && !isSkillsPro;
 
   async function checkout() {
     setBusy(true);
@@ -48,6 +50,22 @@ export default function PurchaseAction({ listing }: PurchaseActionProps) {
     }
   }
 
+  async function skillsProCheckout() {
+    setBusy(true);
+    setError('');
+    try {
+      await startSkillsProCheckout(window.location.origin);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Skills Pro checkout failed. Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mt-6 space-y-3">
       <div className="flex flex-wrap items-start gap-3">
@@ -64,6 +82,16 @@ export default function PurchaseAction({ listing }: PurchaseActionProps) {
             }
           >
             {busy ? 'Please wait…' : 'Buy with Stripe'}
+          </button>
+        )}
+        {isSkillsPro && (
+          <button
+            type="button"
+            onClick={skillsProCheckout}
+            disabled={busy}
+            className="rounded-lg bg-white px-6 py-3 font-medium text-black disabled:opacity-50"
+          >
+            {busy ? 'Please wait…' : 'Buy Skills Pro bundle'}
           </button>
         )}
         {isPremium && (

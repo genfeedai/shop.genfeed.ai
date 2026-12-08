@@ -33,20 +33,24 @@ export class JwtVerifierService {
         algorithms: ['EdDSA', 'ES256', 'RS256'],
         issuer: this.config.authIssuer,
         audience: this.config.authAudience,
-        requiredClaims: ['sub', 'exp', 'iat', 'organizationId'],
+        requiredClaims: ['sub', 'exp', 'iat'],
       });
+      const isSuperAdmin = payload.isSuperAdmin === true;
+      const organizationId =
+        typeof payload.organizationId === 'string'
+          ? payload.organizationId.trim()
+          : '';
       if (
         typeof payload.sub !== 'string' ||
         !payload.sub.trim() ||
-        typeof payload.organizationId !== 'string' ||
-        !payload.organizationId.trim()
+        (!isSuperAdmin && !organizationId)
       ) {
         throw new Error('Missing identity or organization');
       }
       return {
         id: payload.sub,
-        organizationId: payload.organizationId,
-        isSuperAdmin: payload.isSuperAdmin === true,
+        organizationId,
+        isSuperAdmin,
         email: typeof payload.email === 'string' ? payload.email : undefined,
         name: typeof payload.name === 'string' ? payload.name : undefined,
       };

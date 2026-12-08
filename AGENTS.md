@@ -76,3 +76,9 @@ bun run deps:update    # weekly bump, 3 hour release cooldown, Action pins inclu
 8. Test public behaviour (what a route returns, what the database holds), not call order.
    A bug fix comes with a test that fails before the fix.
 9. Never loosen a CI gate or a lint rule to get a change through.
+
+## Claude model routing
+
+- Standard implementation: Claude Sonnet 5.5.
+- Big implementation (large or cross-cutting changes) and planning: Claude Opus 5.5 or newer.
+- Audits, major or minor: the latest Claude Fable (5.2 today). Fable never implements or edits code.
