@@ -3,7 +3,7 @@
 This is the single rule file for every agent (Claude Code, Codex, Cursor). `CLAUDE.md`
 only imports it, so edit rules here and nowhere else.
 
-Content marketplace for Genfeed.ai. Open source (AGPL-3.0), its own repository, not in production yet. See `README.md`, `SECURITY.md` and `CONTRIBUTING.md`.
+Content marketplace for Genfeed.ai. Open source (AGPL-3.0), its own repository, live at `shop.genfeed.ai` / `api.shop.genfeed.ai` (Genfeed-only at launch). See `README.md`, `SECURITY.md` and `CONTRIBUTING.md`.
 
 ## Structure
 
