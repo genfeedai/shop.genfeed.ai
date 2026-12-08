@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@aws-sdk/client-ssm": "3.1183.0",
+    "@aws-sdk/client-ssm": "3.1186.0",
     "@genfeedai/contracts": "0.3.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
@@ -13,7 +13,7 @@
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
     "helmet": "8.3.0",
-    "jose": "6.2.19",
+    "jose": "6.3.1",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
