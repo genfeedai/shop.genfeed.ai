@@ -572,7 +572,7 @@ export class AdminMarketplaceController {
     );
 
     return serializeSingle(request, MarketplaceAnalyticsOverviewSerializer, {
-      id: publicMetadata.organization,
+      id: publicMetadata.organization || 'global',
       ...analytics,
     }) as JsonApiSingleResponse;
   }
