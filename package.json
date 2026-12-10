@@ -27,12 +27,12 @@
     "prepare": "husky || true"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "husky": "9.1.7",
     "secretlint": "14.1.0",
-    "turbo": "2.11.13",
+    "turbo": "2.11.14",
     "typescript": "6.0.3"
   }
 }
