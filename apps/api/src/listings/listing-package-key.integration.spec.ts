@@ -71,6 +71,40 @@ describe.skipIf(!adminUrl)('official listings keyed by their source', () => {
     expect((await found.json()).data).toEqual([]);
   });
 
+  it('filters the public listings by source key too', async () => {
+    const created = await fixture.request('/seller/listings', operator, {
+      ...LISTING,
+      packageSlug: 'public-filter',
+      title: 'Public filter',
+    });
+    const id: string = (await created.json()).data.id;
+    for (const step of [
+      `/seller/listings/${id}/submit`,
+      `/admin/marketplace/listings/${id}/approve`,
+    ]) {
+      expect((await fixture.request(step, operator, {})).status).toBe(201);
+    }
+
+    const publicIds = async (query: string): Promise<string[]> => {
+      const response = await fixture.request(`/marketplace/listings?${query}`);
+      expect(response.status).toBe(200);
+      return (await response.json()).data.map(
+        (listing: { id: string }) => listing.id,
+      );
+    };
+
+    expect(
+      await publicIds(
+        'packageSource=genfeedai%2Fskills&packageSlug=public-filter',
+      ),
+    ).toEqual([id]);
+    expect(await publicIds('packageSource=made-up%2Fsource')).toEqual([]);
+    expect(
+      await publicIds('packageSource=genfeedai%2Fskills&packageSlug=missing'),
+    ).toEqual([]);
+    expect(await publicIds('packageSlug=missing')).toEqual([]);
+  });
+
   it('keeps one listing per source key', async () => {
     const again = await fixture.request('/seller/listings', operator, LISTING);
 

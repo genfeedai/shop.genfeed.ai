@@ -449,6 +449,14 @@ export class ListingsService {
       where.pricingTier = query.pricingTier;
     }
 
+    if (query.packageSource) {
+      where.packageSource = query.packageSource;
+    }
+
+    if (query.packageSlug) {
+      where.packageSlug = query.packageSlug;
+    }
+
     if (query.isOfficial !== undefined) {
       where.isOfficial = query.isOfficial;
     }

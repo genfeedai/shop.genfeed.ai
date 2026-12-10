@@ -1,0 +1,85 @@
+name: Rollback Marketplace API
+run-name: Roll back Marketplace API to ${{ inputs.version }}
+
+# Manual only. Points the production API service back at the image a published
+# release deployed, without a build, a migration or a Terraform apply. The
+# database is not touched: see "Rolling back production" in docs/deployment.md
+# before dispatching, including how to roll the web app back.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release tag to roll the API back to (vX.Y.Z)
+        required: true
+        type: string
+      approval:
+        description: Type rollback-production to confirm approval of this rollback
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+# Shares the release lock so a rollback never races a deploy.
+concurrency:
+  group: marketplace-production-release
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      PROJECT: ${{ vars.PROJECT }}
+      DOMAIN: ${{ vars.DOMAIN }}
+    steps:
+      - name: Require Marketplace production settings
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          for name in AWS_REGION AWS_DEPLOY_ROLE_ARN PROJECT DOMAIN; do
+            test -n "${!name}" || { echo "::error::Missing Marketplace production variable $name"; exit 1; }
+          done
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the approved rollback target
+        id: validate
+        env:
+          VERSION: ${{ inputs.version }}
+          APPROVAL: ${{ inputs.approval }}
+        run: bash scripts/deploy/validate-rollback.sh
+      - name: Configure Marketplace AWS role
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Point the API service at the release image
+        id: rollback
+        env:
+          CLUSTER: ${{ vars.PROJECT }}-production-marketplace
+          SERVICE: api
+          REPOSITORY: ${{ vars.PROJECT }}/marketplace
+          SOURCE_SHA: ${{ steps.validate.outputs.source_sha }}
+        run: bash scripts/deploy/rollback-api.sh
+      - name: Verify the rolled-back API is serving
+        env:
+          VERSION: ${{ steps.validate.outputs.version }}
+          IMAGE_DIGEST: ${{ steps.rollback.outputs.image_digest }}
+          TASK_DEFINITION: ${{ steps.rollback.outputs.task_definition }}
+        run: |
+          set -euo pipefail
+          curl --fail --retry 6 --retry-all-errors --retry-delay 10 "https://api.shop.$DOMAIN/health/ready"
+          curl --fail "https://api.shop.$DOMAIN/marketplace/listings?limit=1" | jq -e '.data | type == "array"'
+          {
+            echo "### API rolled back to $VERSION"
+            echo "- Image: \`$IMAGE_DIGEST\`"
+            echo "- Task definition: \`$TASK_DEFINITION\`"
+            echo "- The database was not changed and the web app was not rolled back."
+            echo "- Terraform state still names the newer image; the next Release replaces this task definition."
+          } >> "$GITHUB_STEP_SUMMARY"
