@@ -21,7 +21,7 @@ Agents must not dispatch or retry a release without explicit user approval.
    reviewers in GitHub environment settings where the account plan supports
    them; the confirmation input does not replace organizational protection.
 4. CI reruns lint, Action pin checks, secret scans, the dead-code check, type
-   checking, builds, real database tests, deployment checks, and the production
+   checking, builds, real database tests, migration safety, deployment checks, and the production
    API image smoke test for the same commit. The image that
    passed those checks is retained as an artifact and pushed to ECR unchanged.
 5. The API workflow uses only Marketplace state. It provisions dedicated
@@ -113,6 +113,81 @@ must be the current master head, so it moves once a fix has merged.
 - `listener_priority` must be a number no other application uses on the shared
   listener. A `PriorityInUse` error means it is taken; choose a free one.
 
+## Rolling back production
+
+Release migrates the database before it rolls the API, so for a while the
+previous API runs against the new schema. That is why a rollback only moves the
+**application**: it never reverts a migration, and never restores a snapshot.
+
+### Before you ship: migration safety
+
+CI runs `scripts/deploy/check_migration_safety.py` as the **Migration safety**
+job (part of the required `CI` gate, and of the Release quality run). It reads
+the Prisma migrations a pull request adds or edits (a release run checks every
+migration since the latest release tag) and fails on:
+
+| Rule | Statement |
+| --- | --- |
+| `drop-table` | `DROP TABLE` |
+| `drop-column` | `ALTER TABLE ... DROP [COLUMN]` |
+| `rename` | any `RENAME` (table, column, index, constraint, enum value) |
+| `alter-column-type` | `ALTER COLUMN ... [SET DATA] TYPE` |
+| `add-not-null` | `ADD COLUMN ... NOT NULL` with no `DEFAULT` |
+
+A reviewed exception is a `destructive-ack.md` file in the migration folder,
+one line per rule with a reason the reviewer can judge (at least 10 characters):
+
+```text
+allow drop-column: nothing has read the column since the 2026-11 release
+```
+
+Prefer the expand/contract pattern: add the new column in one release, stop
+using the old one, and drop it in a later release. The check is static. It does
+not run the previous API against the new schema, so an acknowledgement is a
+claim the reviewer must verify.
+
+### Roll the API back
+
+Dispatch **Rollback Marketplace API** from master with a published `vX.Y.Z`
+and `approval=rollback-production`. It needs the same `production` environment
+and deploy role as Release, plus `ecs:DescribeServices`,
+`ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`,
+`ecs:UpdateService`, `ecr:DescribeImages` and `iam:PassRole` for the task roles.
+It then:
+
+1. Checks the tag exists, is on master history, and the approval text matches.
+2. Finds the newest ECR image tagged `<release commit>-<run>-<attempt>`. ECR
+   keeps only the 20 newest images; an expired image fails the run, and the
+   fix is to ship the older code again through Release.
+3. Registers a copy of the current API task definition with only the `api`
+   image replaced, points the `api` service at it, and waits until it is stable.
+4. Checks `/health/ready` and the public listings, and writes the image and
+   task definition to the run summary.
+
+It builds nothing, applies no Terraform and runs no migration. Terraform state
+still names the newer image, so the next Release replaces the rollback task
+definition. Rolling back to a release older than the latest schema change is
+safe only when that change passed the migration check above. If the old API
+cannot read the current schema, roll **forward** with a fix through Release.
+
+The database stays migrated. Never restore the pre-migration snapshot over the
+shared instance (see above); restore it to a separate instance and recover the
+Marketplace database deliberately.
+
+### Roll the web app back
+
+The rollback workflow does not touch Vercel. In the Marketplace Vercel
+project, open **Deployments**, choose the last good production deployment and
+select **Instant Rollback** (or run `vercel rollback <deployment-url>` with an
+authorized account). That repoints the production domain at the earlier
+build; no rebuild happens. After a rollback Vercel stops promoting new
+deployments automatically, which suits this repository because Git auto-deploy
+is already off. Check the live pages, then cut a fixed release to resume normal
+promotion. Roll the web app back **before** the API when the API change was
+additive, and **after** it when the web build depends on the old API. If the
+dashboard is unavailable, redeploy the older commit by running Release for a
+newly reviewed master SHA that reverts the change.
+
 ## Dedicated database and payment parameters
 
 The running API receives only `DATABASE_URL`, `STRIPE_SECRET_KEY`, and
@@ -137,8 +212,10 @@ validates its signed Better Auth JWTs against that provider's public JWKS.
 
 ```sh
 python3 -m unittest discover -s scripts/deploy -p 'test_*.py' -v
+python3 scripts/deploy/check_migration_safety.py --base origin/master
 shellcheck scripts/deploy/*.sh
 actionlint
+bun run check:action-versions
 tofu -chdir=infra/production init -backend=false -input=false
 tofu -chdir=infra/production fmt -check
 tofu -chdir=infra/production validate

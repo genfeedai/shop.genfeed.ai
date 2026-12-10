@@ -275,6 +275,32 @@ jobs:
           retention-days: 3
           overwrite: true
 
+  migration-safety:
+    name: Migration safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Full history and tags: the check diffs the migrations this change adds.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Release migrates production before the new API serves traffic, so the
+      # previous API runs against the new schema for a while. A pull request is
+      # checked against its base; a release run (and any other run) against the
+      # latest release tag, which covers every migration the release ships.
+      - name: Block unacknowledged destructive migrations
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA}"
+          if [ -z "${base}" ]; then
+            base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || git rev-parse HEAD^)"
+          fi
+          python3 scripts/deploy/check_migration_safety.py --base "${base}"
+
   deployment-checks:
     name: Deployment checks
     runs-on: ubuntu-latest
@@ -307,12 +333,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Tests include real database isolation and gate release readiness.
-    needs: [lint, typecheck, build, test, e2e, api-image, deployment-checks]
+    needs: [lint, typecheck, build, test, e2e, api-image, migration-safety, deployment-checks]
     if: always()
     steps:
       - name: Verify gating jobs succeeded
         run: |
-          RESULTS="${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.build.result }} ${{ needs.test.result }} ${{ needs.e2e.result }} ${{ needs.api-image.result }} ${{ needs.deployment-checks.result }}"
+          RESULTS="${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.build.result }} ${{ needs.test.result }} ${{ needs.e2e.result }} ${{ needs.api-image.result }} ${{ needs.migration-safety.result }} ${{ needs.deployment-checks.result }}"
           echo "lint=${{ needs.lint.result }} typecheck=${{ needs.typecheck.result }} build=${{ needs.build.result }} test=${{ needs.test.result }} e2e=${{ needs.e2e.result }}"
           for result in $RESULTS; do
             if [ "$result" != "success" ]; then
