@@ -336,7 +336,7 @@ export function stripeRedirect(url: unknown): void {
 }
 
 /** A brand of an organization that the signed-in person can work in. */
-export interface BrandChoice {
+interface BrandChoice {
   id: string;
   label: string;
 }
