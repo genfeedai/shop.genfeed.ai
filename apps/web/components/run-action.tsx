@@ -55,15 +55,19 @@ function OrganizationTile({
 
 function OrganizationDetails({
   organization,
+  showsBrand,
 }: {
   organization: OrganizationChoice;
+  /** Off when the window asks for the brand, so it never names another one. */
+  showsBrand: boolean;
 }): ReactNode {
+  const brandLabel = showsBrand ? organization.brandLabel : null;
   return (
     <span className="min-w-0">
       <span className="block truncate">{organization.label}</span>
       <span className="block truncate text-xs text-white/50">
-        {organization.brandLabel ? `Brand: ${organization.brandLabel}` : ''}
-        {organization.brandLabel && organization.isActive ? ' · ' : ''}
+        {brandLabel ? `Brand: ${brandLabel}` : ''}
+        {brandLabel && organization.isActive ? ' · ' : ''}
         {organization.isActive ? 'Open in Genfeed now' : ''}
       </span>
     </span>
@@ -250,7 +254,7 @@ export default function RunAction({
             </h2>
             {phase === 'loading' && <p role="status">Loading your account…</p>}
             {organizations.length > 1 && (
-              <fieldset className="space-y-2" disabled={busy}>
+              <fieldset className="min-w-0 space-y-2" disabled={busy}>
                 <legend className="mb-2 text-sm text-white/60">
                   Which organization?
                 </legend>
@@ -270,7 +274,10 @@ export default function RunAction({
                       onChange={() => pick(organization)}
                     />
                     <OrganizationTile organization={organization} />
-                    <OrganizationDetails organization={organization} />
+                    <OrganizationDetails
+                      organization={organization}
+                      showsBrand={!asksBrand}
+                    />
                   </label>
                 ))}
               </fieldset>
@@ -278,11 +285,14 @@ export default function RunAction({
             {organizations.length === 1 && picked && (
               <div className="flex items-center gap-3 rounded-lg border border-white/15 px-4 py-3">
                 <OrganizationTile organization={picked} />
-                <OrganizationDetails organization={picked} />
+                <OrganizationDetails
+                  organization={picked}
+                  showsBrand={!asksBrand}
+                />
               </div>
             )}
             {picked && asksBrand && picked.brands.length > 0 && (
-              <fieldset className="space-y-2" disabled={busy}>
+              <fieldset className="min-w-0 space-y-2" disabled={busy}>
                 <legend className="mb-2 text-sm text-white/60">
                   Which brand should it start with?
                 </legend>
