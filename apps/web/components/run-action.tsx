@@ -10,7 +10,7 @@ import {
   myOrganizations,
   type OrganizationChoice,
 } from '@/lib/marketplace-api';
-import { addAndRun } from '@/lib/run-listing';
+import { addAndRun, defaultBrandId, needsBrand } from '@/lib/run-listing';
 
 type Phase = 'idle' | 'loading' | 'confirm' | 'busy' | 'done';
 
@@ -80,7 +80,7 @@ interface RunActionProps {
  * One button that adds a listing to the buyer's Genfeed account. It always
  * asks first, in a window that shows the organization (logo and brand) and
  * where the credits come from; a buyer with several organizations picks one
- * there. Confirming adds the listing and, when the pick is not the
+ * there, and a workflow also asks which brand it starts with. Confirming adds the listing and, when the pick is not the
  * organization Genfeed opens in, makes it that one.
  */
 export default function RunAction({
@@ -90,6 +90,7 @@ export default function RunAction({
   const [phase, setPhase] = useState<Phase>('idle');
   const [organizations, setOrganizations] = useState<OrganizationChoice[]>([]);
   const [pickedId, setPickedId] = useState('');
+  const [brandId, setBrandId] = useState('');
   const [error, setError] = useState('');
   const [addedTo, setAddedTo] = useState<OrganizationChoice | null>(null);
   // One key per listing attempt, and a flag for a purchase that went through
@@ -101,7 +102,13 @@ export default function RunAction({
   const title = displayTitle(listing.title);
   const picked = organizations.find((org) => org.id === pickedId);
   const active = organizations.find((org) => org.isActive) ?? null;
+  const asksBrand = needsBrand(listing);
   const isOpen = phase === 'loading' || phase === 'confirm' || phase === 'busy';
+
+  function pick(organization: OrganizationChoice) {
+    setPickedId(organization.id);
+    setBrandId(defaultBrandId(organization));
+  }
 
   async function open() {
     setError('');
@@ -112,7 +119,7 @@ export default function RunAction({
         throw new Error('Genfeed found no organization on your account.');
       }
       setOrganizations(list);
-      setPickedId((list.find((org) => org.isActive) ?? list[0]).id);
+      pick(list.find((org) => org.isActive) ?? list[0]);
       setPhase('confirm');
     } catch (cause) {
       setError(
@@ -133,6 +140,7 @@ export default function RunAction({
       await addAndRun({
         listing,
         organizationId: picked.id,
+        brandId: asksBrand ? brandId : undefined,
         activeOrganizationId: active?.id ?? null,
         idempotencyKey: attemptKey.current,
         isPurchased: isPurchased.current,
@@ -259,7 +267,7 @@ export default function RunAction({
                       type="radio"
                       name="organization"
                       checked={organization.id === pickedId}
-                      onChange={() => setPickedId(organization.id)}
+                      onChange={() => pick(organization)}
                     />
                     <OrganizationTile organization={organization} />
                     <OrganizationDetails organization={organization} />
@@ -272,6 +280,39 @@ export default function RunAction({
                 <OrganizationTile organization={picked} />
                 <OrganizationDetails organization={picked} />
               </div>
+            )}
+            {picked && asksBrand && picked.brands.length > 0 && (
+              <fieldset className="space-y-2" disabled={busy}>
+                <legend className="mb-2 text-sm text-white/60">
+                  Which brand should it start with?
+                </legend>
+                <div className="max-h-60 space-y-2 overflow-y-auto">
+                  {picked.brands.map((brand) => (
+                    <label
+                      key={brand.id}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 ${
+                        brand.id === brandId
+                          ? 'border-white bg-white/10'
+                          : 'border-white/15 hover:bg-white/5'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="brand"
+                        checked={brand.id === brandId}
+                        onChange={() => setBrandId(brand.id)}
+                      />
+                      <span className="min-w-0 truncate">{brand.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {picked && asksBrand && picked.brands.length === 0 && (
+              <p role="alert" className="text-sm text-red-300">
+                You have no brand to use in {picked.label}. Create one in
+                Genfeed, or ask for access to one, then try again.
+              </p>
             )}
             {picked && (
               <p className="text-sm text-white/70">
@@ -303,7 +344,7 @@ export default function RunAction({
                 <button
                   type="button"
                   onClick={() => void confirm()}
-                  disabled={busy}
+                  disabled={busy || (asksBrand && !brandId)}
                   className="rounded-lg bg-white px-5 py-2 font-medium text-black disabled:opacity-50"
                 >
                   {busy

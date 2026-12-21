@@ -335,6 +335,12 @@ export function stripeRedirect(url: unknown): void {
   window.location.assign(parsed.href);
 }
 
+/** A brand of an organization that the signed-in person can work in. */
+export interface BrandChoice {
+  id: string;
+  label: string;
+}
+
 /** An organization the signed-in person belongs to, as the run window shows it. */
 export interface OrganizationChoice {
   id: string;
@@ -343,8 +349,21 @@ export interface OrganizationChoice {
   logoUrl: string | null;
   /** The organization's brand, when it has one. */
   brandLabel: string | null;
+  /** The brands a workflow can start with here. */
+  brands: BrandChoice[];
   /** The organization Genfeed opens in (the one last used there). */
   isActive: boolean;
+}
+
+function brandsFromPayload(payload: unknown): BrandChoice[] {
+  if (!Array.isArray(payload)) return [];
+  return payload.flatMap((item): BrandChoice[] =>
+    record(item) &&
+    typeof item.id === 'string' &&
+    typeof item.label === 'string'
+      ? [{ id: item.id, label: item.label }]
+      : [],
+  );
 }
 
 export function organizationsFromPayload(
@@ -370,6 +389,7 @@ export function organizationsFromPayload(
           record(item.brand) && typeof item.brand.label === 'string'
             ? item.brand.label
             : null,
+        brands: brandsFromPayload(item.brands),
         isActive: item.isActive === true,
       },
     ];
@@ -403,11 +423,17 @@ export async function activateOrganization(
   );
 }
 
-/** Adds a listing the person owns to the active organization's workspace. */
-export async function installToWorkspace(listingId: string): Promise<void> {
+/**
+ * Adds a listing the person owns to the active organization's workspace. A
+ * workflow starts with the given brand.
+ */
+export async function installToWorkspace(
+  listingId: string,
+  brandId?: string,
+): Promise<void> {
   await signedRequest(
     `${genfeedAppUrl()}/v1/marketplace-installs/${encodeURIComponent(listingId)}`,
-    {},
+    brandId ? { brandId } : {},
     'Could not add this to your workspace. Try again.',
   );
 }

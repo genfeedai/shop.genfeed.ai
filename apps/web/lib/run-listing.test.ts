@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type Listing, MarketplaceError } from './marketplace-api';
-import { addAndRun, canRun } from './run-listing';
+import { addAndRun, canRun, defaultBrandId } from './run-listing';
 
 const APP = 'https://app.example.com';
 const API = 'https://marketplace-api.example.com';
@@ -32,6 +32,7 @@ interface Call {
   method: string;
   url: string;
   token: string | null;
+  body: unknown;
 }
 
 /**
@@ -54,7 +55,12 @@ function stubServices(options: { claim?: Response; install?: Response } = {}): {
       if (url === `${APP}/v1/auth/token`) {
         return Response.json({ token: `token-for-${active}` });
       }
-      calls.push({ method, url: url.replace(APP, '').replace(API, ''), token });
+      calls.push({
+        method,
+        url: url.replace(APP, '').replace(API, ''),
+        token,
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+      });
       const activate = url.match(/\/v1\/organizations\/(.+)\/activate$/);
       if (activate) {
         active = activate[1];
@@ -86,6 +92,28 @@ describe('which listings the run button adds in one go', () => {
     expect(canRun(listing({ price: 900, creditPrice: null }))).toBe(false);
     expect(canRun(listing({ pricingTier: 'premium' }))).toBe(false);
     expect(canRun(listing({ externalCheckout: 'skills-pro' }))).toBe(false);
+  });
+});
+
+describe('the brand picked before anyone chooses', () => {
+  const organization = {
+    id: 'org-a',
+    label: 'Studio',
+    logoUrl: null,
+    brandLabel: null,
+    isActive: true,
+  };
+  const shayla = { id: 'brand-a', label: 'Shayla' };
+  const milo = { id: 'brand-b', label: 'Milo' };
+
+  test('is the only brand, and stays open when there are several or none', () => {
+    expect(defaultBrandId({ ...organization, brands: [shayla] })).toBe(
+      'brand-a',
+    );
+    expect(defaultBrandId({ ...organization, brands: [shayla, milo] })).toBe(
+      '',
+    );
+    expect(defaultBrandId({ ...organization, brands: [] })).toBe('');
   });
 });
 
@@ -138,6 +166,59 @@ describe('adding a listing to a confirmed organization', () => {
       'token-for-org-b',
     ]);
   });
+
+  test('a workflow is added with the brand picked for it', async () => {
+    setup();
+    const { calls } = stubServices();
+
+    await addAndRun({
+      listing: listing({ type: 'workflow' }),
+      organizationId: 'org-b',
+      brandId: 'brand-b',
+      activeOrganizationId: 'org-a',
+      idempotencyKey: 'key-1',
+    });
+
+    expect(calls.at(-1)).toMatchObject({
+      url: '/v1/marketplace-installs/listing-1',
+      token: 'token-for-org-b',
+      body: { brandId: 'brand-b' },
+    });
+  });
+
+  test('a workflow without a brand is stopped before anything is switched, claimed or paid', async () => {
+    setup();
+    const { calls } = stubServices();
+
+    await expect(
+      addAndRun({
+        listing: listing({ type: 'workflow', price: 900, creditPrice: 675 }),
+        organizationId: 'org-b',
+        activeOrganizationId: 'org-a',
+        idempotencyKey: 'key-1',
+      }),
+    ).rejects.toThrow('Pick a brand');
+
+    expect(calls).toEqual([]);
+  });
+
+  test.each(['prompt', 'preset', 'skill'])(
+    'a %s is added without a brand',
+    async (type) => {
+      setup();
+      const { calls } = stubServices();
+
+      await addAndRun({
+        listing: listing({ type }),
+        organizationId: 'org-a',
+        brandId: 'brand-a',
+        activeOrganizationId: 'org-a',
+        idempotencyKey: 'key-1',
+      });
+
+      expect(calls.at(-1)?.body).toEqual({});
+    },
+  );
 
   test('a GEN item is paid with its attempt key, then added to the workspace', async () => {
     setup();
