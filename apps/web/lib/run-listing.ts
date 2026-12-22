@@ -4,6 +4,7 @@ import {
   installToWorkspace,
   type Listing,
   MarketplaceError,
+  type OrganizationChoice,
   payWithCredits,
 } from '@/lib/marketplace-api';
 
@@ -22,10 +23,22 @@ export function canRun(listing: Listing): boolean {
   return listing.price === 0 || listing.creditPrice !== null;
 }
 
+/** A workflow starts with a brand; prompts, presets and skills do not. */
+export function needsBrand(listing: Listing): boolean {
+  return listing.type === 'workflow';
+}
+
+/** The brand picked before anyone chooses: the only one there is, or none. */
+export function defaultBrandId(organization: OrganizationChoice): string {
+  return organization.brands.length === 1 ? organization.brands[0].id : '';
+}
+
 interface AddAndRunInput {
   listing: Listing;
   /** The organization the person confirmed. */
   organizationId: string;
+  /** The brand a workflow starts with; required for workflows only. */
+  brandId?: string;
   /** The organization Genfeed opens in right now. */
   activeOrganizationId: string | null;
   /** One key per attempt, so a retry after an unclear failure charges once. */
@@ -68,11 +81,16 @@ async function purchase(
 export async function addAndRun({
   listing,
   organizationId,
+  brandId,
   activeOrganizationId,
   idempotencyKey,
   isPurchased = false,
   onPurchased,
 }: AddAndRunInput): Promise<void> {
+  // Checked before the first step, so nothing is claimed or paid without it.
+  if (needsBrand(listing) && !brandId) {
+    throw new Error('Pick a brand for this workflow first.');
+  }
   if (organizationId !== activeOrganizationId) {
     await activateOrganization(organizationId);
   }
@@ -80,5 +98,8 @@ export async function addAndRun({
     await purchase(listing, idempotencyKey);
     onPurchased?.();
   }
-  await installToWorkspace(listing.id);
+  await installToWorkspace(
+    listing.id,
+    needsBrand(listing) ? brandId : undefined,
+  );
 }

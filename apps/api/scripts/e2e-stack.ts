@@ -1,13 +1,13 @@
 /**
  * Local stack for the browser flow in apps/e2e: a throwaway PostgreSQL
- * database, the built API, a stand-in for the Genfeed sign-in service, and one
- * published free listing. It needs no Stripe credentials or production data.
+ * database, the built API, a stand-in for the Genfeed sign-in service, and two
+ * published free listings (a prompt and a workflow). It needs no Stripe credentials or production data.
  *
  * Run from apps/api after `bun run build`:
  *   MARKETPLACE_DB_TEST_ADMIN_URL=postgresql://postgres@127.0.0.1:5432/postgres \
  *     bun scripts/e2e-stack.ts
  *
- * It answers GET http://127.0.0.1:3299/ready once the listing is seeded and
+ * It answers GET http://127.0.0.1:3299/ready once the listings are seeded and
  * tears everything down on SIGINT or SIGTERM.
  */
 
@@ -29,14 +29,34 @@ const ISSUER = 'https://api.genfeed.test';
 
 /** The visitor belongs to two organizations; the first is the one Genfeed opens in. */
 const VISITOR_ORGANIZATIONS = [
-  { id: 'visitor-org', label: 'Visitor Studio', brand: 'Visitor Brand' },
-  { id: 'visitor-org-2', label: 'Visitor Shop', brand: 'Shop Brand' },
+  { id: 'visitor-org', label: 'Visitor Studio', brands: ['Visitor Brand'] },
+  {
+    id: 'visitor-org-2',
+    label: 'Visitor Shop',
+    brands: ['Shop Brand', 'Outlet Brand'],
+  },
 ];
 
-const E2E_LISTING = {
-  title: 'E2E Free Prompt',
-  downloadData: { template: 'e2e-download-payload' },
-};
+const E2E_LISTINGS = [
+  {
+    title: 'E2E Free Prompt',
+    type: 'prompt',
+    downloadData: { template: 'e2e-download-payload' },
+  },
+  {
+    title: 'E2E Free Workflow',
+    type: 'workflow',
+    downloadData: { nodes: [], edges: [] },
+  },
+];
+
+/** The brands of an organization as Genfeed lists them. */
+function brandsOf(organization: (typeof VISITOR_ORGANIZATIONS)[number]) {
+  return organization.brands.map((label, index) => ({
+    id: `${organization.id}-brand-${index + 1}`,
+    label,
+  }));
+}
 
 async function main(): Promise<void> {
   const adminUrl = process.env.MARKETPLACE_DB_TEST_ADMIN_URL;
@@ -92,8 +112,10 @@ async function main(): Promise<void> {
   let isSeeded = false;
   // The organization the next session token names, like Genfeed's last used one.
   let activeOrganization = VISITOR_ORGANIZATIONS[0].id;
-  // The organization named by the token of the last workspace install.
-  let lastInstallOrganization: string | null = null;
+  // The organization named by the token of the last workspace install, and the
+  // body it sent.
+  let lastInstall: { organizationId: string | null; body: unknown } | null =
+    null;
   const authService: Server = createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', WEB_ORIGIN);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -127,10 +149,8 @@ async function main(): Promise<void> {
             isActive: organization.id === activeOrganization,
             isOwner: true,
             logoUrl: null,
-            brand: {
-              id: `${organization.id}-brand`,
-              label: organization.brand,
-            },
+            brand: brandsOf(organization)[0],
+            brands: brandsOf(organization),
           })),
         ),
       );
@@ -151,12 +171,17 @@ async function main(): Promise<void> {
       const claims: { organizationId?: string } = JSON.parse(
         Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString() || '{}',
       );
-      lastInstallOrganization = claims.organizationId ?? null;
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk);
+      lastInstall = {
+        organizationId: claims.organizationId ?? null,
+        body: JSON.parse(Buffer.concat(chunks).toString() || '{}'),
+      };
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify({ data: {} }));
     } else if (req.url === '/last-install') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ organizationId: lastInstallOrganization }));
+      res.end(JSON.stringify(lastInstall));
     } else if (req.url === '/ready') {
       res.statusCode = isSeeded ? 200 : 503;
       res.end(isSeeded ? 'ready' : 'seeding');
@@ -229,17 +254,17 @@ async function main(): Promise<void> {
     return response;
   }
   await post('/seller/profile', { displayName: 'Genfeed' });
-  const created = await post('/seller/listings', {
-    title: E2E_LISTING.title,
-    type: 'prompt',
-    shortDescription: 'A free prompt for the browser flow',
-    description: 'Seeded by the browser-flow stack.',
-    price: 0,
-    downloadData: E2E_LISTING.downloadData,
-  });
-  const listingId: string = (await created.json()).data.id;
-  await post(`/seller/listings/${listingId}/submit`, {});
-  await post(`/admin/marketplace/listings/${listingId}/approve`, {});
+  for (const listing of E2E_LISTINGS) {
+    const created = await post('/seller/listings', {
+      ...listing,
+      shortDescription: `A free ${listing.type} for the browser flow`,
+      description: 'Seeded by the browser-flow stack.',
+      price: 0,
+    });
+    const listingId: string = (await created.json()).data.id;
+    await post(`/seller/listings/${listingId}/submit`, {});
+    await post(`/admin/marketplace/listings/${listingId}/approve`, {});
+  }
 
   isSeeded = true;
   console.info(`E2E stack ready: API ${base}, sign-in stand-in :${AUTH_PORT}`);

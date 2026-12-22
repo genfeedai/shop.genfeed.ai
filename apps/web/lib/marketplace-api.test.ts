@@ -229,6 +229,11 @@ describe('organizations of the signed-in person', () => {
           isActive: true,
           logoUrl: 'https://cdn.genfeed.ai/logos/a.png',
           brand: { id: 'brand-a', label: 'Shayla' },
+          brands: [
+            { id: 'brand-a', label: 'Shayla' },
+            { id: 'brand-b', label: 'Milo' },
+            { id: 9, label: 'Broken' },
+          ],
         },
         {
           id: 'org-b',
@@ -245,6 +250,10 @@ describe('organizations of the signed-in person', () => {
         label: 'Studio',
         logoUrl: 'https://cdn.genfeed.ai/logos/a.png',
         brandLabel: 'Shayla',
+        brands: [
+          { id: 'brand-a', label: 'Shayla' },
+          { id: 'brand-b', label: 'Milo' },
+        ],
         isActive: true,
       },
       {
@@ -252,6 +261,7 @@ describe('organizations of the signed-in person', () => {
         label: 'Shop',
         logoUrl: null,
         brandLabel: null,
+        brands: [],
         isActive: false,
       },
     ]);
@@ -279,6 +289,7 @@ describe('organizations of the signed-in person', () => {
         label: 'Studio',
         logoUrl: null,
         brandLabel: null,
+        brands: [],
         isActive: true,
       },
     ]);
