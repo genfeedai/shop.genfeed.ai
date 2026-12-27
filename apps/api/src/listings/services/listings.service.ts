@@ -590,8 +590,11 @@ export class ListingsService {
   }
 
   @HandleErrors('get published listing', 'listings')
-  async getPublishedListing(listingId: string): Promise<ListingRecord | null> {
-    const listing = await this.prisma.listing.findFirst({
+  async getPublishedListing(
+    listingId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<ListingRecord | null> {
+    const listing = await client.listing.findFirst({
       include: { sellerRecord: true },
       where: {
         id: listingId,

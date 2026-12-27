@@ -7,7 +7,10 @@ import { PrismaService } from '@api/common/prisma/prisma.service';
 import { QueryDefaultsUtil } from '@api/common/utils/query-defaults.util';
 import { Prisma } from '@api/generated/prisma/client';
 import { ListingsService } from '@api/listings/services/listings.service';
-import { getCreditPrice } from '@api/listings/utils/credit-price';
+import {
+  getCreditPrice,
+  purchaseRevision,
+} from '@api/listings/utils/credit-price';
 import {
   EXTERNAL_CHECKOUT_MESSAGE,
   getExternalCheckoutProvider,
@@ -117,8 +120,9 @@ export class PurchasesService {
 
   async create(
     data: Prisma.PurchaseUncheckedCreateInput,
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<PurchaseRecord> {
-    const purchase = await this.prisma.purchase.create({
+    const purchase = await client.purchase.create({
       data,
       include: {
         listingRecord: true,
@@ -312,6 +316,7 @@ export class PurchasesService {
    */
   @HandleErrors('record credit purchase', 'purchases')
   async recordCreditPurchase(input: {
+    listingRevision?: string;
     buyerId: string;
     creditsPaid: number;
     idempotencyKey: string;
@@ -323,8 +328,10 @@ export class PurchasesService {
       purchase.listing === input.listingId &&
       purchase.organization === input.organizationId &&
       purchase.creditsPaid === input.creditsPaid;
-    const replay = async (): Promise<PurchaseRecord | null> => {
-      const row = await this.prisma.purchase.findUnique({
+    const replay = async (
+      client: Prisma.TransactionClient,
+    ): Promise<PurchaseRecord | null> => {
+      const row = await client.purchase.findUnique({
         include: { listingRecord: true, sellerRecord: true },
         where: { idempotencyKey: input.idempotencyKey },
       });
@@ -340,54 +347,76 @@ export class PurchasesService {
       return purchase;
     };
 
-    const existing = await replay();
-    if (existing) {
-      return { created: false, purchase: existing };
-    }
-
-    const listing = await this.listingsService.getPublishedListing(
-      input.listingId,
-    );
-    if (!listing) {
-      throw new NotFoundException('Listing not found');
-    }
-    const creditPrice = getCreditPrice(listing);
-    if (creditPrice === null) {
-      throw new BadRequestException('This listing cannot be paid with credits');
-    }
-    if (creditPrice !== input.creditsPaid) {
-      throw new ConflictException(
-        `The GEN price of this listing is ${creditPrice}`,
-      );
-    }
-    if (await this.hasAlreadyPurchased(input.listingId, input.buyerId)) {
-      throw new ConflictException('This buyer already owns this item');
-    }
-
-    let purchase: PurchaseRecord;
+    let result: { created: boolean; purchase: PurchaseRecord };
     try {
-      purchase = await this.create({
-        buyer: input.buyerId,
-        creditsPaid: input.creditsPaid,
-        currency: listing.currency,
-        discount: 0,
-        idempotencyKey: input.idempotencyKey,
-        isDeleted: false,
-        listing: input.listingId,
-        listingSnapshot: {
-          price: listing.price,
-          title: listing.title,
-          type: listing.type,
-          version: listing.version,
-        } as Prisma.InputJsonValue,
-        organization: input.organizationId,
-        paymentMethod: 'credits',
-        platformFee: 0,
-        seller: listing.seller,
-        sellerEarnings: 0,
-        status: PurchaseStatus.COMPLETED,
-        subtotal: 0,
-        total: 0,
+      result = await this.prisma.$transaction(async (tx) => {
+        // Keep the offer stable between the last check and the purchase insert.
+        await tx.$queryRaw`SELECT id FROM listings WHERE id = ${input.listingId} FOR UPDATE`;
+        const existing = await replay(tx);
+        if (existing) return { created: false, purchase: existing };
+        const listing = await this.listingsService.getPublishedListing(
+          input.listingId,
+          tx,
+        );
+        if (!listing) {
+          throw new NotFoundException('Listing not found');
+        }
+        if (
+          input.listingRevision &&
+          purchaseRevision(listing) !== input.listingRevision
+        ) {
+          throw new ConflictException(
+            'This listing changed. Ask for a new request.',
+          );
+        }
+        const creditPrice = getCreditPrice(listing);
+        if (creditPrice === null) {
+          throw new BadRequestException(
+            'This listing cannot be paid with credits',
+          );
+        }
+        if (creditPrice !== input.creditsPaid) {
+          throw new ConflictException(
+            `The GEN price of this listing is ${creditPrice}`,
+          );
+        }
+        const { owned } = await this.checkListingOwnership(
+          input.listingId,
+          input.buyerId,
+          input.organizationId,
+          tx,
+        );
+        if (owned) {
+          throw new ConflictException('This buyer already owns this item');
+        }
+
+        const purchase = await this.create(
+          {
+            buyer: input.buyerId,
+            creditsPaid: input.creditsPaid,
+            currency: listing.currency,
+            discount: 0,
+            idempotencyKey: input.idempotencyKey,
+            isDeleted: false,
+            listing: input.listingId,
+            listingSnapshot: {
+              price: listing.price,
+              title: listing.title,
+              type: listing.type,
+              version: listing.version,
+            } as Prisma.InputJsonValue,
+            organization: input.organizationId,
+            paymentMethod: 'credits',
+            platformFee: 0,
+            seller: listing.seller,
+            sellerEarnings: 0,
+            status: PurchaseStatus.COMPLETED,
+            subtotal: 0,
+            total: 0,
+          },
+          tx,
+        );
+        return { created: true, purchase };
       });
     } catch (error) {
       // A concurrent call with the same key won the insert; return its row.
@@ -395,7 +424,7 @@ export class PurchasesService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        const winner = await replay();
+        const winner = await replay(this.prisma);
         if (winner) {
           return { created: false, purchase: winner };
         }
@@ -403,8 +432,8 @@ export class PurchasesService {
       throw error;
     }
 
-    await this.addPurchaseToStats(purchase, 1);
-    return { created: true, purchase };
+    if (result.created) await this.addPurchaseToStats(result.purchase, 1);
+    return result;
   }
 
   /**
@@ -803,8 +832,9 @@ export class PurchasesService {
     listingId: string,
     userId: string,
     organizationId: string,
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<{ owned: boolean; purchase?: PurchaseRecord }> {
-    const purchase = await this.prisma.purchase.findFirst({
+    const purchase = await client.purchase.findFirst({
       include: {
         listingRecord: true,
         sellerRecord: true,
