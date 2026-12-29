@@ -57,9 +57,7 @@ export interface StripeRefund {
 }
 
 export type StripeRefundReason =
-  | 'duplicate'
-  | 'fraudulent'
-  | 'requested_by_customer';
+  'duplicate' | 'fraudulent' | 'requested_by_customer';
 
 interface StripeBalance {
   available: Array<{ amount: number }>;
