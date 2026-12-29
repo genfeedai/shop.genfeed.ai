@@ -52,9 +52,10 @@ interface AddAndRunInput {
 async function purchase(
   listing: Listing,
   idempotencyKey: string,
+  organizationId: string,
 ): Promise<void> {
   if (listing.price !== 0) {
-    await payWithCredits(listing.id, idempotencyKey);
+    await payWithCredits(listing.id, idempotencyKey, organizationId);
     return;
   }
   try {
@@ -95,7 +96,7 @@ export async function addAndRun({
     await activateOrganization(organizationId);
   }
   if (!isPurchased) {
-    await purchase(listing, idempotencyKey);
+    await purchase(listing, idempotencyKey, organizationId);
     onPurchased?.();
   }
   await installToWorkspace(

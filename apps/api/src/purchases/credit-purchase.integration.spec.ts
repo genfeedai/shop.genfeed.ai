@@ -103,6 +103,60 @@ describe.skipIf(!adminUrl)(
       expect(await publicCreditPrice(free.id)).toBeNull();
     });
 
+    it('pins the offer through recording but ignores unrelated view counts', async () => {
+      const listing = await fixture.publishListing({
+        title: 'Pinned offer',
+        price: 2900,
+        downloadData: WORKFLOW,
+      });
+      const quote = async () =>
+        (
+          await (
+            await fixture.request(`/marketplace/listings/${listing.id}`)
+          ).json()
+        ).data.attributes.purchaseRevision;
+      const listingRevision = await quote();
+      expect(listingRevision).toMatch(/^[a-f0-9]{64}$/);
+      await fixture.sql('UPDATE listings SET views = views + 1 WHERE id = $1', [
+        listing.id,
+      ]);
+      expect(await quote()).toBe(listingRevision);
+      await fixture.sql('UPDATE listings SET title = $1 WHERE id = $2', [
+        'Different item',
+        listing.id,
+      ]);
+      const rejected = await record(
+        serviceToken,
+        call(listing.id, { listingRevision }),
+      );
+      expect(rejected.status).toBe(409);
+      expect(await rows(listing.id)).toEqual([]);
+      const approved = await record(
+        serviceToken,
+        call(listing.id, { listingRevision: await quote() }),
+      );
+      expect(approved.status).toBe(201);
+      expect(await libraryIds(buyerToken)).toContain(listing.id);
+      expect(
+        await libraryIds(await fixture.token('admin', 'buyer-org')),
+      ).not.toContain(listing.id);
+      expect(
+        await libraryIds(await fixture.token('buyer-opaque', 'other-org')),
+      ).not.toContain(listing.id);
+      // The buyer may pay separately for a different workspace, which has its own library.
+      const separate = await record(
+        serviceToken,
+        call(listing.id, {
+          listingRevision: await quote(),
+          organizationId: 'other-org',
+        }),
+      );
+      expect(separate.status).toBe(201);
+      expect(
+        await libraryIds(await fixture.token('buyer-opaque', 'other-org')),
+      ).toContain(listing.id);
+    });
+
     it('records one completed purchase, puts it in the library and unlocks the install payload', async () => {
       const listing = await fixture.publishListing({
         title: 'Bought With GEN',

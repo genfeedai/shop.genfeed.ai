@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ListingRecord } from '@api/common/prisma/marketplace.types';
 import { getExternalCheckoutProvider } from '@api/listings/utils/external-checkout';
 
@@ -32,4 +33,22 @@ export function getCreditPrice(
     (listing.price * GEN_PRICE_PERCENT_OF_CARD_PRICE) / 100,
   );
   return credits > 0 ? credits : null;
+}
+
+/** Pin the offer and deliverable, excluding counters that change on every visit. */
+export function purchaseRevision(listing: ListingRecord): string {
+  const {
+    views,
+    downloads,
+    purchases,
+    rating,
+    revenue,
+    reviewCount,
+    likeCount,
+    installCount,
+    sellerData,
+    updatedAt,
+    ...offer
+  } = listing;
+  return createHash('sha256').update(JSON.stringify(offer)).digest('hex');
 }

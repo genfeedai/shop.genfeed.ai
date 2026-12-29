@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  askForPurchase,
   authenticatedRequest,
+  cancelPurchaseRequest,
   displayTitle,
   formatCredits,
   formatPrice,
@@ -14,6 +16,7 @@ import {
   parseTotal,
   payWithCredits,
   publicRequest,
+  purchaseAccess,
   stripeRedirect,
 } from './marketplace-api';
 
@@ -135,6 +138,68 @@ describe('Marketplace browser contract', () => {
   });
 });
 
+describe('requesting a workspace purchase', () => {
+  function services(access: unknown, owned = false) {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubEnv('NEXT_PUBLIC_GENFEED_APP_URL', 'https://app.example.com');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/auth/token'))
+          return Response.json({ token: 'signed-fixture' });
+        calls.push({
+          url,
+          body:
+            typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        });
+        if (url.endsWith('/ownership'))
+          return Response.json({
+            data: { id: 'item', attributes: { listingId: 'item', owned } },
+          });
+        return Response.json(access);
+      }),
+    );
+    return calls;
+  }
+
+  const restricted = { organizationId: 'org-a', canBuy: false, request: null };
+  const sent = {
+    ...restricted,
+    request: { id: 'r1', creditPrice: 450, status: 'pending' },
+  };
+
+  test('asks, reloads and cancels without calling the credits route', async () => {
+    services(restricted);
+    expect(await purchaseAccess('item', 'org-a')).toEqual({ action: 'ask' });
+    const calls = services(sent);
+    const result = await askForPurchase('item', 'org-a', 450);
+    expect(result).toEqual({
+      action: 'cancel',
+      requestId: 'r1',
+      creditPrice: 450,
+      canBuy: false,
+    });
+    expect(await purchaseAccess('item', 'org-a')).toEqual(result);
+    await cancelPurchaseRequest('r1', 'org-a');
+    expect(calls[0]).toEqual({
+      url: 'https://app.example.com/v1/marketplace-purchases/item/requests?organizationId=org-a',
+      body: { creditPrice: 450 },
+    });
+    expect(calls.at(-1)?.url).toContain(
+      '/requests/r1/cancel?organizationId=org-a',
+    );
+    expect(calls.some(({ url }) => url.includes('/credits'))).toBe(false);
+  });
+
+  test('an approved purchase installs without paying and another workspace cannot supply permissions', async () => {
+    services(restricted, true);
+    expect(await purchaseAccess('item', 'org-a')).toEqual({ action: 'owned' });
+    services({ ...restricted, canBuy: true });
+    expect(await purchaseAccess('item', 'org-a')).toEqual({ action: 'pay' });
+    await expect(purchaseAccess('item', 'org-b')).rejects.toThrow();
+  });
+});
+
 describe('Paying with GEN', () => {
   test('sends the session token and the attempt key to the Genfeed API only', async () => {
     vi.stubEnv('NEXT_PUBLIC_GENFEED_APP_URL', 'https://app.example.com');
@@ -148,10 +213,10 @@ describe('Paying with GEN', () => {
       .mockResolvedValueOnce(Response.json({ creditsPaid: 2175 }));
     vi.stubGlobal('fetch', request);
 
-    await payWithCredits('listing 1', 'attempt-1');
+    await payWithCredits('listing 1', 'attempt-1', 'org-a');
 
     expect(request.mock.calls[1]).toEqual([
-      'https://app.example.com/v1/marketplace-purchases/listing%201/credits',
+      'https://app.example.com/v1/marketplace-purchases/listing%201/credits?organizationId=org-a',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ idempotencyKey: 'attempt-1' }),
@@ -180,7 +245,7 @@ describe('Paying with GEN', () => {
     );
 
     await expect(
-      payWithCredits('listing-1', 'attempt-1'),
+      payWithCredits('listing-1', 'attempt-1', 'org-a'),
     ).rejects.toMatchObject({ message: detail, status: 402 });
   });
   test('does not call the Genfeed API without a signed-in session', async () => {
@@ -190,7 +255,7 @@ describe('Paying with GEN', () => {
     vi.stubGlobal('fetch', request);
 
     await expect(
-      payWithCredits('listing-1', 'attempt-1'),
+      payWithCredits('listing-1', 'attempt-1', 'org-a'),
     ).rejects.toMatchObject({ status: 401 });
     expect(request).toHaveBeenCalledTimes(1);
   });
