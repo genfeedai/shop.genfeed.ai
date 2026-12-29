@@ -233,7 +233,7 @@ describe('adding a listing to a confirmed organization', () => {
 
     expect(steps(calls)).toEqual([
       'PATCH /v1/organizations/org-b/activate',
-      'POST /v1/marketplace-purchases/listing-1/credits',
+      'POST /v1/marketplace-purchases/listing-1/credits?organizationId=org-b',
       'POST /v1/marketplace-installs/listing-1',
     ]);
     expect(calls[1].token).toBe('token-for-org-b');

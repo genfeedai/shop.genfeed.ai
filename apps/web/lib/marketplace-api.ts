@@ -1,3 +1,6 @@
+import catalog from '@/messages/en.json';
+
+const messages = catalog.marketplace;
 export interface Resource {
   id: string;
   attributes: Record<string, unknown>;
@@ -314,11 +317,103 @@ export async function authenticatedRequest(
 export async function payWithCredits(
   listingId: string,
   idempotencyKey: string,
+  organizationId: string,
 ): Promise<void> {
   await signedRequest(
-    `${genfeedAppUrl()}/v1/marketplace-purchases/${encodeURIComponent(listingId)}/credits`,
+    `${genfeedAppUrl()}/v1/marketplace-purchases/${encodeURIComponent(listingId)}/credits?organizationId=${encodeURIComponent(organizationId)}`,
     { idempotencyKey },
     'Could not pay with GEN. Nothing was taken.',
+  );
+}
+
+export type PurchaseAccess =
+  | { action: 'ask' | 'pay' | 'owned' }
+  | {
+      action: 'cancel' | 'processing';
+      requestId: string;
+      creditPrice: number;
+      canBuy: boolean;
+    };
+
+function purchaseUrl(path: string, organizationId: string) {
+  return `${genfeedAppUrl()}/v1/marketplace-purchases/${path}?organizationId=${encodeURIComponent(organizationId)}`;
+}
+
+function readAccess(value: unknown, organizationId: string): PurchaseAccess {
+  if (
+    record(value) &&
+    value.organizationId === organizationId &&
+    typeof value.canBuy === 'boolean'
+  ) {
+    const request = value.request;
+    if (request === null) return { action: value.canBuy ? 'pay' : 'ask' };
+    if (
+      record(request) &&
+      typeof request.id === 'string' &&
+      request.id &&
+      typeof request.creditPrice === 'number' &&
+      (request.status === 'processing' || request.status === 'pending')
+    ) {
+      return {
+        action: request.status === 'processing' ? 'processing' : 'cancel',
+        requestId: request.id,
+        creditPrice: request.creditPrice,
+        canBuy: value.canBuy,
+      };
+    }
+  }
+  throw new Error(messages.failed);
+}
+
+export async function purchaseAccess(
+  listingId: string,
+  organizationId: string,
+): Promise<PurchaseAccess> {
+  const id = encodeURIComponent(listingId);
+  const [access, ownership] = await Promise.all([
+    signedRequest(
+      purchaseUrl(`${id}/access`, organizationId),
+      undefined,
+      messages.failed,
+    ),
+    authenticatedRequest(`/marketplace/purchases/by-listing/${id}/ownership`),
+  ]);
+  const result = readAccess(access, organizationId);
+  const { attributes } = parseSingle(ownership);
+  if (
+    attributes.listingId !== listingId ||
+    typeof attributes.owned !== 'boolean'
+  )
+    throw new Error(messages.failed);
+  return attributes.owned ? { action: 'owned' } : result;
+}
+
+export async function askForPurchase(
+  listingId: string,
+  organizationId: string,
+  creditPrice: number,
+) {
+  return readAccess(
+    await signedRequest(
+      purchaseUrl(`${encodeURIComponent(listingId)}/requests`, organizationId),
+      { creditPrice },
+      messages.failed,
+    ),
+    organizationId,
+  );
+}
+
+export async function cancelPurchaseRequest(
+  requestId: string,
+  organizationId: string,
+) {
+  await signedRequest(
+    purchaseUrl(
+      `requests/${encodeURIComponent(requestId)}/cancel`,
+      organizationId,
+    ),
+    {},
+    messages.failed,
   );
 }
 

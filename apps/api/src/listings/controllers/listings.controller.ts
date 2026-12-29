@@ -29,6 +29,7 @@ import { ListingQueryDto } from '@api/listings/dto/listing-query.dto';
 import { ReviewListingDto } from '@api/listings/dto/review-listing.dto';
 import { UpdateListingDto } from '@api/listings/dto/update-listing.dto';
 import { ListingsService } from '@api/listings/services/listings.service';
+import { purchaseRevision } from '@api/listings/utils/credit-price';
 import { PurchasesService } from '@api/purchases/services/purchases.service';
 import { SellersService } from '@api/sellers/services/sellers.service';
 import {
@@ -228,11 +229,10 @@ export class ListingsController {
   ): Promise<JsonApiSingleResponse> {
     const listing = await this.listingsService.getPublishedListing(listingId);
     if (!listing) return returnNotFound(this.constructorName, listingId);
-    return serializeSingle(
-      request,
-      PublicListingSerializer,
-      listing,
-    ) as JsonApiSingleResponse;
+    return serializeSingle(request, PublicListingSerializer, {
+      ...listing,
+      purchaseRevision: purchaseRevision(listing),
+    }) as JsonApiSingleResponse;
   }
 }
 

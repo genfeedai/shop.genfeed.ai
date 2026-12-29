@@ -10,6 +10,13 @@ import {
 } from 'class-validator';
 
 export class RecordCreditPurchaseDto {
+  @ApiPropertyOptional({ description: 'Offer the workspace admin approved' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  listingRevision?: string;
+
   @ApiProperty({ description: 'Listing the buyer paid for with credits' })
   @IsString()
   @IsNotEmpty()
