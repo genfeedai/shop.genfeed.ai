@@ -16,7 +16,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "deps:update": "bun run deps:update:packages && bun run deps:update:actions",
-    "deps:update:packages": "bunx npm-check-updates -u --deep --cooldown 3h --reject typescript,@typescript/native && bun install",
+    "deps:update:packages": "bunx npm-check-updates -u --deep --cooldown 3h --reject typescript,@typescript/native,prisma,@prisma/client,@prisma/adapter-pg && bun install",
     "deps:update:actions": "bun scripts/deps/update-github-action-versions.ts",
     "check": "biome check --fix apps/ scripts/",
     "format": "biome format --write apps/ scripts/",
@@ -27,12 +27,12 @@
     "prepare": "husky || true"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "husky": "9.1.7",
-    "secretlint": "15.1.0",
-    "turbo": "2.11.17",
+    "secretlint": "15.5.0",
+    "turbo": "2.11.18",
     "typescript": "6.0.3"
   }
 }
