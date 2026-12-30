@@ -1,6 +1,7 @@
 # Weekly `bun run deps:update:packages`. This repository does not use
 # Dependabot, so package bumps honor the ncu rejects (typescript,
-# @typescript/native) and wait out the 3 hour release cooldown.
+# @typescript/native, and the Prisma packages, which stay on version 7) and wait
+# out the 3 hour release cooldown.
 #
 # It runs on the built-in GITHUB_TOKEN only. No personal token or extra secret
 # is needed.
@@ -165,7 +166,7 @@ jobs:
             --head "$branch" \
             --title "chore(deps): weekly deps:update" \
             --body "$(cat <<'EOF'
-          Single weekly bump from `bun run deps:update`: npm-check-updates with a 3 hour release cooldown and the repo rejects (`typescript`, `@typescript/native`), and a lockfile install. GitHub Action pins are bumped separately with `bun run deps:update:actions`.
+          Single weekly bump from `bun run deps:update`: npm-check-updates with a 3 hour release cooldown and the repo rejects (`typescript`, `@typescript/native`, `prisma`, `@prisma/client`, `@prisma/adapter-pg`), and a lockfile install. GitHub Action pins are bumped separately with `bun run deps:update:actions`.
           EOF
           )"; then
             exit 0
